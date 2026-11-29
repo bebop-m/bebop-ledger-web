@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-11-28T08:14:51.634735Z",
+  "updatedAt": "2026-11-29T07:49:08.043480Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -1579,12 +1579,12 @@
       "years": [
         {
           "year": 2012,
-          "dividendPerShare": 0.11762,
+          "dividendPerShare": 0.11754,
           "lastExDate": "2012-02-27"
         },
         {
           "year": 2013,
-          "dividendPerShare": 0.5881,
+          "dividendPerShare": 0.5877,
           "lastExDate": "2013-06-25"
         },
         {
@@ -1595,7 +1595,7 @@
         },
         {
           "year": 2017,
-          "dividendPerShare": 0.141144,
+          "dividendPerShare": 0.141048,
           "lastExDate": "2017-06-20",
           "avgPrice": 8.5807
         },
@@ -1619,7 +1619,7 @@
         },
         {
           "year": 2021,
-          "dividendPerShare": 0.41167,
+          "dividendPerShare": 0.41139,
           "lastExDate": "2021-06-23",
           "avgPrice": 10.6822
         },
@@ -1979,7 +1979,7 @@
           "year": 2026,
           "dividendPerShare": 0.11,
           "lastExDate": "2026-11-16",
-          "avgPrice": 1.6001
+          "avgPrice": 1.5995
         }
       ]
     },
@@ -2449,7 +2449,7 @@
         },
         {
           "year": 2016,
-          "dividendPerShare": 0.376384,
+          "dividendPerShare": 0.376128,
           "lastExDate": "2016-06-23",
           "avgPrice": 13.7358
         },
