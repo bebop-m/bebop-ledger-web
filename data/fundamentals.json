@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-11-30T08:50:12.083605Z",
+  "updatedAt": "2026-12-01T16:24:42.208451Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -1129,7 +1129,7 @@
       "years": [
         {
           "year": 2022,
-          "dividendPerShare": 4.934727,
+          "dividendPerShare": 4.937827,
           "lastExDate": "2022-05-19",
           "avgPrice": 231.052,
           "eps": 3.32,
@@ -1145,7 +1145,7 @@
         },
         {
           "year": 2023,
-          "dividendPerShare": 2.428199,
+          "dividendPerShare": 2.429724,
           "lastExDate": "2023-04-04",
           "avgPrice": 146.2763,
           "eps": 7.69,
@@ -1161,7 +1161,7 @@
         },
         {
           "year": 2024,
-          "dividendPerShare": 2.976502,
+          "dividendPerShare": 2.978372,
           "lastExDate": "2024-04-03",
           "avgPrice": 116.8744,
           "eps": 13.83,
@@ -1177,7 +1177,7 @@
         },
         {
           "year": 2025,
-          "dividendPerShare": 3.91645,
+          "dividendPerShare": 3.91891,
           "lastExDate": "2025-04-07",
           "avgPrice": 134.0402,
           "eps": 6.89,
@@ -1193,7 +1193,7 @@
         },
         {
           "year": 2026,
-          "dividendPerShare": 3.91645,
+          "dividendPerShare": 3.91891,
           "lastExDate": "2026-04-08",
           "avgPrice": 111.3691
         }
@@ -1579,12 +1579,12 @@
       "years": [
         {
           "year": 2012,
-          "dividendPerShare": 0.11771,
+          "dividendPerShare": 0.11754,
           "lastExDate": "2012-02-27"
         },
         {
           "year": 2013,
-          "dividendPerShare": 0.58855,
+          "dividendPerShare": 0.5877,
           "lastExDate": "2013-06-25"
         },
         {
@@ -1595,7 +1595,7 @@
         },
         {
           "year": 2017,
-          "dividendPerShare": 0.141252,
+          "dividendPerShare": 0.141048,
           "lastExDate": "2017-06-20",
           "avgPrice": 8.5807
         },
@@ -1619,7 +1619,7 @@
         },
         {
           "year": 2021,
-          "dividendPerShare": 0.411985,
+          "dividendPerShare": 0.41139,
           "lastExDate": "2021-06-23",
           "avgPrice": 10.6822
         },
@@ -2449,7 +2449,7 @@
         },
         {
           "year": 2016,
-          "dividendPerShare": 0.376672,
+          "dividendPerShare": 0.376128,
           "lastExDate": "2016-06-23",
           "avgPrice": 13.7358
         },
@@ -2785,7 +2785,7 @@
           "year": 2026,
           "dividendPerShare": 0.04,
           "lastExDate": "2026-11-20",
-          "avgPrice": 0.466,
+          "avgPrice": 0.4654,
           "eps": -0.1272,
           "netIncome": -122827000.0,
           "dividendsPaid": 57926000.0,
@@ -3518,7 +3518,7 @@
           "dividendPerShare": 0.51,
           "specialDividendPerShare": 0.5,
           "lastExDate": "2026-09-10",
-          "avgPrice": 200.5954,
+          "avgPrice": 200.1993,
           "eps": 4.93,
           "netIncome": 120067000000.0,
           "dividendsPaid": 974000000.0,
