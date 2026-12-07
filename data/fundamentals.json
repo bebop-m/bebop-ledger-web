@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-12-06T07:58:11.012993Z",
+  "updatedAt": "2026-12-07T08:44:34.508699Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -115,7 +115,7 @@
           "year": 2026,
           "dividendPerShare": 5.3,
           "lastExDate": "2026-05-15",
-          "avgPrice": 470.6397
+          "avgPrice": 470.0683
         }
       ],
       "sector": "Communication Services",
@@ -236,7 +236,7 @@
           "year": 2026,
           "dividendPerShare": 28.02423,
           "lastExDate": "2026-06-26",
-          "avgPrice": 1355.6935
+          "avgPrice": 1356.4845
         }
       ],
       "sector": "Consumer Defensive",
@@ -253,7 +253,7 @@
           "year": 2014,
           "dividendPerShare": 0.75,
           "lastExDate": "2014-06-06",
-          "avgPrice": 9.1804
+          "avgPrice": 9.2074
         },
         {
           "year": 2015,
@@ -357,7 +357,7 @@
           "year": 2026,
           "dividendPerShare": 3.0,
           "lastExDate": "2026-08-27",
-          "avgPrice": 38.9752
+          "avgPrice": 38.9841
         }
       ],
       "sector": "Consumer Cyclical",
@@ -478,7 +478,7 @@
           "year": 2026,
           "dividendPerShare": 1.49,
           "lastExDate": "2026-09-10",
-          "avgPrice": 24.5882
+          "avgPrice": 24.5739
         }
       ],
       "sector": "Energy",
@@ -567,7 +567,7 @@
           "year": 2026,
           "dividendPerShare": 1.60706,
           "lastExDate": "2026-06-02",
-          "avgPrice": 29.4272
+          "avgPrice": 29.4106
         }
       ],
       "sector": "Real Estate",
@@ -688,7 +688,7 @@
           "year": 2026,
           "dividendPerShare": 4.3,
           "lastExDate": "2026-11-30",
-          "avgPrice": 82.0906
+          "avgPrice": 82.1447
         }
       ],
       "sector": "Consumer Cyclical",
@@ -800,7 +800,7 @@
           "year": 2026,
           "dividendPerShare": 0.2,
           "lastExDate": "2026-09-11",
-          "avgPrice": 3.762
+          "avgPrice": 3.7596
         }
       ],
       "sector": "Real Estate",
@@ -816,7 +816,6 @@
         {
           "year": 2022,
           "avgPrice": 56.5647,
-          "eps": 24.96,
           "netIncome": 31538062000.0,
           "debtRatio": 0.5033,
           "roe": 0.2678,
@@ -827,7 +826,6 @@
         {
           "year": 2023,
           "avgPrice": 91.723,
-          "eps": 44.32,
           "netIncome": 60026544000.0,
           "debtRatio": 0.4621,
           "roe": 0.3206,
@@ -837,7 +835,6 @@
         {
           "year": 2024,
           "avgPrice": 126.3237,
-          "eps": 81.24,
           "netIncome": 112434512000.0,
           "debtRatio": 0.3796,
           "roe": 0.3589,
@@ -847,7 +844,6 @@
         {
           "year": 2025,
           "avgPrice": 115.6492,
-          "eps": 70.0,
           "netIncome": 97842539000.0,
           "debtRatio": 0.3439,
           "roe": 0.2367,
@@ -957,7 +953,7 @@
           "year": 2026,
           "dividendPerShare": 0.45,
           "lastExDate": "2026-09-24",
-          "avgPrice": 3.8732
+          "avgPrice": 3.8701
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1078,7 +1074,7 @@
           "year": 2026,
           "dividendPerShare": 0.4882,
           "lastExDate": "2026-09-11",
-          "avgPrice": 8.0295
+          "avgPrice": 8.025
         }
       ],
       "sector": "Utilities",
@@ -1155,7 +1151,7 @@
           "year": 2026,
           "dividendPerShare": 3.9173,
           "lastExDate": "2026-04-08",
-          "avgPrice": 111.1755
+          "avgPrice": 111.1348
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1272,7 +1268,7 @@
           "year": 2026,
           "dividendPerShare": 0.289543,
           "lastExDate": "2026-09-02",
-          "avgPrice": 4.821
+          "avgPrice": 4.8191
         }
       ],
       "sector": "Communication Services",
@@ -1391,7 +1387,7 @@
           "year": 2026,
           "dividendPerShare": 0.40224,
           "lastExDate": "2026-07-02",
-          "avgPrice": 9.9989
+          "avgPrice": 9.978
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1512,7 +1508,7 @@
           "year": 2026,
           "dividendPerShare": 0.48,
           "lastExDate": "2026-09-18",
-          "avgPrice": 7.814
+          "avgPrice": 7.8217
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1527,23 +1523,23 @@
       "years": [
         {
           "year": 2012,
-          "dividendPerShare": 0.11743,
+          "dividendPerShare": 0.11751,
           "lastExDate": "2012-02-27"
         },
         {
           "year": 2013,
-          "dividendPerShare": 0.58715,
+          "dividendPerShare": 0.58755,
           "lastExDate": "2013-06-25"
         },
         {
           "year": 2014,
           "dividendPerShare": 0.54066,
           "lastExDate": "2014-07-02",
-          "avgPrice": 7.4033
+          "avgPrice": 7.2994
         },
         {
           "year": 2017,
-          "dividendPerShare": 0.140916,
+          "dividendPerShare": 0.141012,
           "lastExDate": "2017-06-20",
           "avgPrice": 8.5807
         },
@@ -1567,7 +1563,7 @@
         },
         {
           "year": 2021,
-          "dividendPerShare": 0.411005,
+          "dividendPerShare": 0.411285,
           "lastExDate": "2021-06-23",
           "avgPrice": 10.6822
         },
@@ -1724,7 +1720,7 @@
           "year": 2026,
           "dividendPerShare": 0.2048,
           "lastExDate": "2026-09-09",
-          "avgPrice": 1.7688
+          "avgPrice": 1.7682
         }
       ],
       "sector": "Real Estate",
@@ -1815,7 +1811,7 @@
           "year": 2026,
           "dividendPerShare": 0.978,
           "lastExDate": "2026-07-06",
-          "avgPrice": 22.4293
+          "avgPrice": 22.415
         }
       ],
       "sector": "Real Estate",
@@ -1888,7 +1884,7 @@
           "year": 2026,
           "dividendPerShare": 0.19,
           "lastExDate": "2026-09-07",
-          "avgPrice": 2.3695
+          "avgPrice": 2.3676
         }
       ],
       "sector": "Real Estate",
@@ -1911,7 +1907,7 @@
           "year": 2026,
           "dividendPerShare": 0.11,
           "lastExDate": "2026-11-16",
-          "avgPrice": 1.5968
+          "avgPrice": 1.5963
         }
       ]
     },
@@ -2017,7 +2013,7 @@
           "year": 2026,
           "dividendPerShare": 2.5398,
           "lastExDate": "2026-11-24",
-          "avgPrice": 38.1041,
+          "avgPrice": 38.111,
           "netIncome": -7397000000.0,
           "dividendsPaid": 6220000000.0,
           "debtRatio": 0.3188,
@@ -2102,7 +2098,7 @@
           "year": 2026,
           "dividendPerShare": 0.2,
           "lastExDate": "2026-05-29",
-          "avgPrice": 2.6423
+          "avgPrice": 2.6419
         }
       ],
       "sector": "Real Estate",
@@ -2224,7 +2220,7 @@
           "year": 2026,
           "dividendPerShare": 2.01,
           "lastExDate": "2026-10-26",
-          "avgPrice": 45.984
+          "avgPrice": 46.0015
         }
       ],
       "sector": "Energy",
@@ -2344,7 +2340,7 @@
           "year": 2026,
           "dividendPerShare": 5.4203,
           "lastExDate": "2026-08-25",
-          "avgPrice": 80.5786
+          "avgPrice": 80.5654
         }
       ],
       "sector": "Communication Services",
@@ -2365,7 +2361,7 @@
         },
         {
           "year": 2016,
-          "dividendPerShare": 0.375776,
+          "dividendPerShare": 0.376032,
           "lastExDate": "2016-06-23",
           "avgPrice": 13.7358
         },
@@ -2460,7 +2456,7 @@
           "year": 2026,
           "dividendPerShare": 2.324,
           "lastExDate": "2026-10-08",
-          "avgPrice": 43.838
+          "avgPrice": 43.8177
         }
       ],
       "sector": "Energy",
@@ -2580,7 +2576,7 @@
           "year": 2026,
           "dividendPerShare": 1.35,
           "lastExDate": "2026-09-02",
-          "avgPrice": 13.6635
+          "avgPrice": 13.6567
         }
       ],
       "sector": "Consumer Cyclical",
@@ -2690,7 +2686,7 @@
           "year": 2026,
           "dividendPerShare": 0.04,
           "lastExDate": "2026-11-20",
-          "avgPrice": 0.463,
+          "avgPrice": 0.4625,
           "netIncome": -122827000.0,
           "dividendsPaid": 57926000.0,
           "debtRatio": 0.1404,
@@ -2720,7 +2716,7 @@
           "year": 2014,
           "dividendPerShare": 0.338235,
           "lastExDate": "2014-08-22",
-          "avgPrice": 950.0653
+          "avgPrice": 947.0588
         },
         {
           "year": 2015,
@@ -2968,7 +2964,7 @@
           "year": 2026,
           "dividendPerShare": 1.0,
           "lastExDate": "2026-09-09",
-          "avgPrice": 8.3974
+          "avgPrice": 8.3923
         }
       ],
       "sector": "Communication Services",
@@ -3089,7 +3085,7 @@
           "year": 2026,
           "dividendPerShare": 0.261,
           "lastExDate": "2026-09-16",
-          "avgPrice": 2.6998
+          "avgPrice": 2.698
         }
       ],
       "sector": "Consumer Cyclical",
@@ -3106,7 +3102,7 @@
           "year": 2014,
           "dividendPerShare": 0.20162,
           "lastExDate": "2014-04-23",
-          "avgPrice": 10.5911
+          "avgPrice": 10.4975
         },
         {
           "year": 2015,
@@ -3204,7 +3200,7 @@
           "year": 2026,
           "dividendPerShare": 0.15229,
           "lastExDate": "2026-06-03",
-          "avgPrice": 6.6707
+          "avgPrice": 6.6645
         }
       ],
       "sector": "Communication Services",
@@ -3287,7 +3283,7 @@
           "year": 2026,
           "dividendPerShare": 2.7248,
           "lastExDate": "2026-05-15",
-          "avgPrice": 168.9948
+          "avgPrice": 168.8426
         }
       ],
       "sector": "Consumer Cyclical",
@@ -3353,10 +3349,10 @@
           "dividendPerShare": 0.016,
           "lastExDate": "2023-12-05",
           "avgPrice": 3.6569,
-          "eps": 0.176,
           "netIncome": 4368000000.0,
           "dividendsPaid": 398000000.0,
           "payoutRatio": 0.0911,
+          "debtRatio": 0.4633,
           "roe": 0.1976,
           "sharesOutstanding": 24661365720.0,
           "netBuyback": 10039000000.0,
@@ -3368,10 +3364,10 @@
           "dividendPerShare": 0.034,
           "lastExDate": "2024-12-05",
           "avgPrice": 75.6133,
-          "eps": 1.21,
           "netIncome": 29760000000.0,
           "dividendsPaid": 395000000.0,
           "payoutRatio": 0.0133,
+          "debtRatio": 0.3461,
           "roe": 0.6924,
           "sharesOutstanding": 24640000000.0,
           "netBuyback": 9533000000.0,
@@ -3383,10 +3379,10 @@
           "dividendPerShare": 0.04,
           "lastExDate": "2025-12-04",
           "avgPrice": 153.9024,
-          "eps": 2.97,
           "netIncome": 72880000000.0,
           "dividendsPaid": 834000000.0,
           "payoutRatio": 0.0114,
+          "debtRatio": 0.2892,
           "roe": 0.9187,
           "sharesOutstanding": 24477000000.0,
           "netBuyback": 33706000000.0,
@@ -3399,10 +3395,10 @@
           "specialDividendPerShare": 0.75,
           "lastExDate": "2026-12-02",
           "avgPrice": 199.5111,
-          "eps": 4.93,
           "netIncome": 120067000000.0,
           "dividendsPaid": 974000000.0,
           "payoutRatio": 0.0081,
+          "debtRatio": 0.2394,
           "roe": 0.7633,
           "sharesOutstanding": 24304000000.0,
           "netBuyback": 40086000000.0,
