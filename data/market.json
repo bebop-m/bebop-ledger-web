@@ -10,7 +10,7 @@
     "dividendHistoryPeriod": "5y",
     "dividendVerify": "disabled"
   },
-  "updatedAt": "2026-12-13T14:21:09.759803Z",
+  "updatedAt": "2026-12-14T00:45:51.886989Z",
   "rates": {
     "CNY": 1,
     "USD": 6.6805,
@@ -26,7 +26,7 @@
       "previousClose": 349.4,
       "dividendPerShareTtm": 5.3,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:36.587312Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.333361Z",
       "lastExDate": "2026-05-15",
       "dividendStatus": "fresh",
       "dividends": [
@@ -91,7 +91,7 @@
       "previousClose": 1525.52,
       "dividendPerShareTtm": 51.98123,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:36.719501Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.449030Z",
       "lastExDate": "2026-06-26",
       "dividendStatus": "fresh",
       "dividends": [
@@ -193,7 +193,7 @@
       "previousClose": 39.16,
       "dividendPerShareTtm": 3.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:36.840425Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.541782Z",
       "lastExDate": "2026-08-27",
       "dividendStatus": "fresh",
       "dividends": [
@@ -289,7 +289,7 @@
       "previousClose": 21.48,
       "dividendPerShareTtm": 1.49,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:36.971575Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.668071Z",
       "lastExDate": "2026-09-10",
       "dividendStatus": "fresh",
       "dividends": [
@@ -404,7 +404,7 @@
       "previousClose": 26.34,
       "dividendPerShareTtm": 1.60706,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.069058Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.766628Z",
       "lastExDate": "2026-06-02",
       "dividendStatus": "fresh",
       "dividends": [
@@ -469,7 +469,7 @@
       "previousClose": 92.78,
       "dividendPerShareTtm": 4.3,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.174989Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.895711Z",
       "lastExDate": "2026-11-30",
       "dividendStatus": "fresh",
       "dividends": [
@@ -547,7 +547,7 @@
       "previousClose": 3.33,
       "dividendPerShareTtm": 0.2,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.262858Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:14.997344Z",
       "lastExDate": "2026-09-11",
       "dividendStatus": "fresh",
       "dividends": [
@@ -672,7 +672,7 @@
       "previousClose": 87.46,
       "dividendPerShareTtm": 0.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.334794Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.086679Z",
       "lastExDate": "",
       "dividendStatus": "missing",
       "dividends": []
@@ -686,7 +686,7 @@
       "previousClose": 3.115,
       "dividendPerShareTtm": 0.45,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.425174Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.222467Z",
       "lastExDate": "2026-09-24",
       "dividendStatus": "fresh",
       "dividends": [
@@ -801,7 +801,7 @@
       "previousClose": 6.855,
       "dividendPerShareTtm": 0.4882,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.524951Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.327254Z",
       "lastExDate": "2026-09-11",
       "dividendStatus": "fresh",
       "dividendFetchError": "dividend history returned empty series",
@@ -915,16 +915,16 @@
       "currency": "HKD",
       "price": 106.5,
       "previousClose": 105.4,
-      "dividendPerShareTtm": 3.915,
+      "dividendPerShareTtm": 3.91537,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.611006Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.432557Z",
       "lastExDate": "2026-04-08",
       "dividendStatus": "fresh",
       "dividends": [
         {
           "exDate": "2022-05-19",
           "payDate": "2022-06-08",
-          "amountPerShare": 4.9329,
+          "amountPerShare": 4.933366,
           "currency": "HKD",
           "source": "yahoo",
           "announceDate": "2022-05-04",
@@ -933,7 +933,7 @@
         {
           "exDate": "2023-04-04",
           "payDate": "2023-04-27",
-          "amountPerShare": 2.4273,
+          "amountPerShare": 2.427529,
           "currency": "HKD",
           "source": "yahoo",
           "announceDate": "2023-03-09",
@@ -942,7 +942,7 @@
         {
           "exDate": "2024-04-03",
           "payDate": "2024-04-23",
-          "amountPerShare": 2.9754,
+          "amountPerShare": 2.975681,
           "currency": "HKD",
           "source": "yahoo",
           "announceDate": "2024-03-06",
@@ -951,7 +951,7 @@
         {
           "exDate": "2025-04-07",
           "payDate": "2025-04-23",
-          "amountPerShare": 3.915,
+          "amountPerShare": 3.91537,
           "currency": "HKD",
           "source": "yahoo",
           "announceDate": "2025-03-06",
@@ -960,7 +960,7 @@
         {
           "exDate": "2026-04-08",
           "payDate": "2026-04-23",
-          "amountPerShare": 3.915,
+          "amountPerShare": 3.91537,
           "currency": "HKD",
           "source": "yahoo",
           "announceDate": "2026-03-05",
@@ -977,7 +977,7 @@
       "previousClose": 4.31,
       "dividendPerShareTtm": 0.289543,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.698694Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.541721Z",
       "lastExDate": "2026-09-02",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1092,7 +1092,7 @@
       "previousClose": 5.08,
       "dividendPerShareTtm": 0.40224,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.784879Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.645400Z",
       "lastExDate": "2026-07-02",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1157,7 +1157,7 @@
       "previousClose": 9.45,
       "dividendPerShareTtm": 0.48,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:37.926986Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.745885Z",
       "lastExDate": "2026-09-18",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1280,7 +1280,7 @@
       "previousClose": 4.81,
       "dividendPerShareTtm": 0.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.025731Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.852088Z",
       "lastExDate": "2025-06-25",
       "dividendStatus": "missing",
       "dividends": [
@@ -1335,7 +1335,7 @@
       "previousClose": 1.665,
       "dividendPerShareTtm": 0.2048,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.118010Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:15.932174Z",
       "lastExDate": "2026-09-09",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1480,7 +1480,7 @@
       "previousClose": 19.3,
       "dividendPerShareTtm": 0.978,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.218529Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.014295Z",
       "lastExDate": "2026-07-06",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1586,7 +1586,7 @@
       "previousClose": 1.95,
       "dividendPerShareTtm": 0.19,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.335231Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.105883Z",
       "lastExDate": "2026-09-07",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1681,7 +1681,7 @@
       "previousClose": 1.475,
       "dividendPerShareTtm": 0.12,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.412057Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.191192Z",
       "lastExDate": "2026-11-16",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1822,7 +1822,7 @@
       "previousClose": 38.92,
       "dividendPerShareTtm": 2.5398,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.511551Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.351302Z",
       "lastExDate": "2026-11-24",
       "dividendStatus": "fresh",
       "dividends": [
@@ -1937,7 +1937,7 @@
       "previousClose": 2.525,
       "dividendPerShareTtm": 0.2,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.627229Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.479554Z",
       "lastExDate": "2026-05-29",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2022,7 +2022,7 @@
       "previousClose": 49.42,
       "dividendPerShareTtm": 2.01,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.733112Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.594014Z",
       "lastExDate": "2026-10-26",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2100,7 +2100,7 @@
       "previousClose": 77.55,
       "dividendPerShareTtm": 5.4203,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.827118Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.698086Z",
       "lastExDate": "2026-08-25",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2215,7 +2215,7 @@
       "previousClose": 38.74,
       "dividendPerShareTtm": 2.324,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:38.945293Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.796006Z",
       "lastExDate": "2026-10-08",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2300,7 +2300,7 @@
       "previousClose": 11.96,
       "dividendPerShareTtm": 1.35,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:39.092010Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.884562Z",
       "lastExDate": "2026-09-02",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2435,7 +2435,7 @@
       "previousClose": 0.31,
       "dividendPerShareTtm": 0.04,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:39.187972Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:16.970236Z",
       "lastExDate": "2026-11-20",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2560,7 +2560,7 @@
       "previousClose": 2.4,
       "dividendPerShareTtm": 0.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:39.284681Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:17.080752Z",
       "lastExDate": "2025-08-27",
       "dividendStatus": "missing",
       "dividends": [
@@ -2605,7 +2605,7 @@
       "previousClose": 88.2,
       "dividendPerShareTtm": 0.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:39.373330Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:17.173092Z",
       "lastExDate": "",
       "dividendStatus": "missing",
       "dividends": []
@@ -2619,7 +2619,7 @@
       "previousClose": 7.185,
       "dividendPerShareTtm": 1.0,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:39.514231Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:17.283012Z",
       "lastExDate": "2026-09-09",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2766,7 +2766,7 @@
       "dividendUpdatedAt": "",
       "lastExDate": "",
       "dividendStatus": "missing",
-      "dividendFetchError": "404 Client Error: Not Found for url: https://query1.finance.yahoo.com/v8/finance/chart/733642.SS?period1=1638627640&period2=1797171640&interval=1d&events=div&includeAdjustedClose=true",
+      "dividendFetchError": "404 Client Error: Not Found for url: https://query1.finance.yahoo.com/v8/finance/chart/733642.SS?period1=1638665118&period2=1797209118&interval=1d&events=div&includeAdjustedClose=true",
       "dividends": []
     },
     "02111.HK": {
@@ -2778,7 +2778,7 @@
       "previousClose": 2.35,
       "dividendPerShareTtm": 0.261,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:40.883955Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:18.684535Z",
       "lastExDate": "2026-09-16",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2893,7 +2893,7 @@
       "previousClose": 5.09,
       "dividendPerShareTtm": 0.15229,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:40.988824Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:18.790876Z",
       "lastExDate": "2026-06-03",
       "dividendStatus": "fresh",
       "dividends": [
@@ -2998,7 +2998,7 @@
       "previousClose": 133.5,
       "dividendPerShareTtm": 2.7248,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:41.133496Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:18.869166Z",
       "lastExDate": "2026-05-15",
       "dividendStatus": "fresh",
       "dividends": [
@@ -3062,7 +3062,7 @@
       "previousClose": 125.57,
       "dividendPerShareTtm": 0.76,
       "dividendSource": "yahoo",
-      "dividendUpdatedAt": "2026-12-13T14:20:41.236875Z",
+      "dividendUpdatedAt": "2026-12-14T00:45:18.982282Z",
       "lastExDate": "2026-12-02",
       "dividendStatus": "fresh",
       "dividends": [
