@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-12-19T05:34:19.923453Z",
+  "updatedAt": "2026-12-20T05:29:00.835884Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -1579,12 +1579,12 @@
       "years": [
         {
           "year": 2012,
-          "dividendPerShare": 0.11684,
+          "dividendPerShare": 0.11674,
           "lastExDate": "2012-02-27"
         },
         {
           "year": 2013,
-          "dividendPerShare": 0.5842,
+          "dividendPerShare": 0.5837,
           "lastExDate": "2013-06-25"
         },
         {
@@ -1595,7 +1595,7 @@
         },
         {
           "year": 2017,
-          "dividendPerShare": 0.140208,
+          "dividendPerShare": 0.140088,
           "lastExDate": "2017-06-20",
           "avgPrice": 8.5807
         },
@@ -1619,7 +1619,7 @@
         },
         {
           "year": 2021,
-          "dividendPerShare": 0.40894,
+          "dividendPerShare": 0.40859,
           "lastExDate": "2021-06-23",
           "avgPrice": 10.6822
         },
@@ -1979,7 +1979,7 @@
           "year": 2026,
           "dividendPerShare": 0.12,
           "lastExDate": "2026-12-14",
-          "avgPrice": 1.5917
+          "avgPrice": 1.5912
         }
       ]
     },
@@ -2449,7 +2449,7 @@
         },
         {
           "year": 2016,
-          "dividendPerShare": 0.373888,
+          "dividendPerShare": 0.373568,
           "lastExDate": "2016-06-23",
           "avgPrice": 13.7358
         },
@@ -3477,6 +3477,7 @@
           "netIncome": 4368000000.0,
           "dividendsPaid": 398000000.0,
           "payoutRatio": 0.0911,
+          "debtRatio": 0.4633,
           "roe": 0.1976,
           "sharesOutstanding": 24661365720.0,
           "netBuyback": 10039000000.0,
@@ -3492,6 +3493,7 @@
           "netIncome": 29760000000.0,
           "dividendsPaid": 395000000.0,
           "payoutRatio": 0.0133,
+          "debtRatio": 0.3461,
           "roe": 0.6924,
           "sharesOutstanding": 24640000000.0,
           "netBuyback": 9533000000.0,
@@ -3507,6 +3509,7 @@
           "netIncome": 72880000000.0,
           "dividendsPaid": 834000000.0,
           "payoutRatio": 0.0114,
+          "debtRatio": 0.2892,
           "roe": 0.9187,
           "sharesOutstanding": 24477000000.0,
           "netBuyback": 33706000000.0,
@@ -3523,6 +3526,7 @@
           "netIncome": 120067000000.0,
           "dividendsPaid": 974000000.0,
           "payoutRatio": 0.0081,
+          "debtRatio": 0.2394,
           "roe": 0.7633,
           "sharesOutstanding": 24304000000.0,
           "netBuyback": 40086000000.0,
