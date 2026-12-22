@@ -1,9 +1,10 @@
 {
   "ok": true,
-  "updatedAt": "2026-12-21T07:07:04.128300Z",
+  "updatedAt": "2026-12-22T07:29:36.119908Z",
   "symbolsTotal": 34,
-  "symbolsCovered": 1,
+  "symbolsCovered": 2,
   "coveredSymbols": [
+    "00700.HK",
     "NVDA"
   ],
   "events": [
@@ -375,20 +376,20 @@
       "fiscalPeriod": "3-MTH-ENDED30/09/26"
     },
     {
-      "symbol": "00700.HK",
-      "reportDate": "2026-11-18",
-      "reportType": "业绩公告",
-      "dateStatus": "confirmed",
-      "source": "hkex",
-      "purpose": "3RD QUARTER RES/DIV",
-      "fiscalPeriod": "9-MTH-ENDED30/09/26"
-    },
-    {
       "symbol": "NVDA",
       "reportDate": "2027-02-24",
       "reportType": "业绩公告",
       "dateStatus": "estimated",
       "source": "yahoo"
+    },
+    {
+      "symbol": "00700.HK",
+      "reportDate": "2027-03-17",
+      "reportType": "全年业绩",
+      "dateStatus": "confirmed",
+      "source": "hkex",
+      "purpose": "FIN RES/DIV",
+      "fiscalPeriod": "Y.E.31/12/26"
     }
   ]
 }
