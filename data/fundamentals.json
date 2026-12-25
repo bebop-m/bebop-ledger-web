@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-12-24T06:32:51.707035Z",
+  "updatedAt": "2026-12-25T06:42:30.217821Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -119,7 +119,7 @@
           "year": 2026,
           "dividendPerShare": 5.3,
           "lastExDate": "2026-05-15",
-          "avgPrice": 463.5593
+          "avgPrice": 463.5584
         }
       ],
       "sector": "Communication Services",
@@ -244,7 +244,7 @@
           "year": 2026,
           "dividendPerShare": 53.62423,
           "lastExDate": "2026-12-18",
-          "avgPrice": 1365.5719
+          "avgPrice": 1366.299
         }
       ],
       "sector": "Consumer Defensive",
@@ -261,7 +261,7 @@
           "year": 2014,
           "dividendPerShare": 0.75,
           "lastExDate": "2014-06-06",
-          "avgPrice": 9.1888
+          "avgPrice": 9.173
         },
         {
           "year": 2015,
@@ -369,7 +369,7 @@
           "year": 2026,
           "dividendPerShare": 3.0,
           "lastExDate": "2026-08-27",
-          "avgPrice": 39.0142
+          "avgPrice": 39.0163
         }
       ],
       "sector": "Consumer Cyclical",
@@ -494,7 +494,7 @@
           "year": 2026,
           "dividendPerShare": 1.49,
           "lastExDate": "2026-09-10",
-          "avgPrice": 24.4081
+          "avgPrice": 24.4082
         }
       ],
       "sector": "Energy",
@@ -712,7 +712,7 @@
           "year": 2026,
           "dividendPerShare": 4.3,
           "lastExDate": "2026-11-30",
-          "avgPrice": 82.7584
+          "avgPrice": 82.8112
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1114,7 +1114,7 @@
           "year": 2026,
           "dividendPerShare": 0.4882,
           "lastExDate": "2026-09-11",
-          "avgPrice": 7.9652
+          "avgPrice": 7.9651
         }
       ],
       "sector": "Utilities",
@@ -1129,7 +1129,7 @@
       "years": [
         {
           "year": 2022,
-          "dividendPerShare": 4.936554,
+          "dividendPerShare": 4.937386,
           "lastExDate": "2022-05-19",
           "avgPrice": 231.052,
           "eps": 3.32,
@@ -1145,7 +1145,7 @@
         },
         {
           "year": 2023,
-          "dividendPerShare": 2.429098,
+          "dividendPerShare": 2.429507,
           "lastExDate": "2023-04-04",
           "avgPrice": 146.2763,
           "eps": 7.69,
@@ -1161,7 +1161,7 @@
         },
         {
           "year": 2024,
-          "dividendPerShare": 2.977604,
+          "dividendPerShare": 2.978105,
           "lastExDate": "2024-04-03",
           "avgPrice": 116.8744,
           "eps": 13.83,
@@ -1177,7 +1177,7 @@
         },
         {
           "year": 2025,
-          "dividendPerShare": 3.9179,
+          "dividendPerShare": 3.91856,
           "lastExDate": "2025-04-07",
           "avgPrice": 134.0402,
           "eps": 6.89,
@@ -1193,9 +1193,9 @@
         },
         {
           "year": 2026,
-          "dividendPerShare": 3.9179,
+          "dividendPerShare": 3.91856,
           "lastExDate": "2026-04-08",
-          "avgPrice": 110.8082
+          "avgPrice": 110.8078
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1439,7 +1439,7 @@
           "year": 2026,
           "dividendPerShare": 0.40224,
           "lastExDate": "2026-07-02",
-          "avgPrice": 9.7466
+          "avgPrice": 9.7465
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1564,7 +1564,7 @@
           "year": 2026,
           "dividendPerShare": 0.48,
           "lastExDate": "2026-09-18",
-          "avgPrice": 7.915
+          "avgPrice": 7.9212
         }
       ],
       "sector": "Consumer Cyclical",
@@ -1579,12 +1579,12 @@
       "years": [
         {
           "year": 2012,
-          "dividendPerShare": 0.11723,
+          "dividendPerShare": 0.11721,
           "lastExDate": "2012-02-27"
         },
         {
           "year": 2013,
-          "dividendPerShare": 0.58615,
+          "dividendPerShare": 0.58605,
           "lastExDate": "2013-06-25"
         },
         {
@@ -1595,7 +1595,7 @@
         },
         {
           "year": 2017,
-          "dividendPerShare": 0.140676,
+          "dividendPerShare": 0.140652,
           "lastExDate": "2017-06-20",
           "avgPrice": 8.5807
         },
@@ -1619,7 +1619,7 @@
         },
         {
           "year": 2021,
-          "dividendPerShare": 0.410305,
+          "dividendPerShare": 0.410235,
           "lastExDate": "2021-06-23",
           "avgPrice": 10.6822
         },
@@ -1979,7 +1979,7 @@
           "year": 2026,
           "dividendPerShare": 0.12,
           "lastExDate": "2026-12-14",
-          "avgPrice": 1.5904
+          "avgPrice": 1.59
         }
       ]
     },
@@ -2088,7 +2088,7 @@
           "year": 2026,
           "dividendPerShare": 2.5398,
           "lastExDate": "2026-11-24",
-          "avgPrice": 38.164,
+          "avgPrice": 38.1644,
           "eps": -2.86,
           "netIncome": -7397000000.0,
           "dividendsPaid": 6220000000.0,
@@ -2304,7 +2304,7 @@
           "year": 2026,
           "dividendPerShare": 2.01,
           "lastExDate": "2026-10-26",
-          "avgPrice": 46.241
+          "avgPrice": 46.2645
         }
       ],
       "sector": "Energy",
@@ -2449,7 +2449,7 @@
         },
         {
           "year": 2016,
-          "dividendPerShare": 0.375136,
+          "dividendPerShare": 0.375072,
           "lastExDate": "2016-06-23",
           "avgPrice": 13.7358
         },
@@ -2548,7 +2548,7 @@
           "year": 2026,
           "dividendPerShare": 2.324,
           "lastExDate": "2026-10-08",
-          "avgPrice": 43.6406
+          "avgPrice": 43.6407
         }
       ],
       "sector": "Energy",
@@ -2672,7 +2672,7 @@
           "year": 2026,
           "dividendPerShare": 1.35,
           "lastExDate": "2026-09-02",
-          "avgPrice": 13.5433
+          "avgPrice": 13.5434
         }
       ],
       "sector": "Consumer Cyclical",
@@ -3518,7 +3518,7 @@
           "dividendPerShare": 0.76,
           "specialDividendPerShare": 0.75,
           "lastExDate": "2026-12-02",
-          "avgPrice": 195.9147,
+          "avgPrice": 195.6957,
           "eps": 4.93,
           "netIncome": 120067000000.0,
           "dividendsPaid": 974000000.0,
