@@ -1,10 +1,13 @@
 {
   "ok": true,
-  "updatedAt": "2026-12-24T07:18:43.007974Z",
+  "updatedAt": "2026-12-25T07:35:51.263966Z",
   "symbolsTotal": 34,
-  "symbolsCovered": 2,
+  "symbolsCovered": 5,
   "coveredSymbols": [
     "00700.HK",
+    "600177.SH",
+    "600519.SH",
+    "601088.SH",
     "NVDA"
   ],
   "events": [
@@ -390,6 +393,30 @@
       "source": "hkex",
       "purpose": "FIN RES/DIV",
       "fiscalPeriod": "Y.E.31/12/26"
+    },
+    {
+      "symbol": "601088.SH",
+      "reportDate": "2027-03-27",
+      "reportType": "年报",
+      "dateStatus": "scheduled",
+      "source": "eastmoney",
+      "fiscalPeriodEnd": "2026-12-31"
+    },
+    {
+      "symbol": "600519.SH",
+      "reportDate": "2027-04-26",
+      "reportType": "年报",
+      "dateStatus": "scheduled",
+      "source": "eastmoney",
+      "fiscalPeriodEnd": "2026-12-31"
+    },
+    {
+      "symbol": "600177.SH",
+      "reportDate": "2027-04-27",
+      "reportType": "年报",
+      "dateStatus": "scheduled",
+      "source": "eastmoney",
+      "fiscalPeriodEnd": "2026-12-31"
     }
   ]
 }
