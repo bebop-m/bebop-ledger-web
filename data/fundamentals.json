@@ -1,7 +1,7 @@
 {
   "ok": true,
   "provider": "yfinance",
-  "updatedAt": "2026-12-26T06:25:01.429237Z",
+  "updatedAt": "2026-12-27T06:16:03.110891Z",
   "companies": {
     "00700.HK": {
       "symbol": "00700.HK",
@@ -1979,7 +1979,7 @@
           "year": 2026,
           "dividendPerShare": 0.12,
           "lastExDate": "2026-12-14",
-          "avgPrice": 1.59
+          "avgPrice": 1.5896
         }
       ]
     },
