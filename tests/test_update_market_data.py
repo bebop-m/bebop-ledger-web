@@ -140,6 +140,99 @@ class MergeEventListsCrossCurrencyTest(unittest.TestCase):
         self.assertEqual(merged[0]["announceDate"], "2026-03-06")
 
 
+
+class PriceTimeTest(unittest.TestCase):
+    """没取到新价格时，不能把旧价格的时间刷新成现在。全程不联网。"""
+
+    OLD = "2026-08-10T01:00:00Z"
+
+    def run_main(self, tencent=None, backup=None, rates=None, previous=None):
+        import json
+        import tempfile
+        from unittest import mock
+
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("offline")
+
+        quote = lambda price: {"price": price, "previousClose": price - 1, "dividendPerShareTtm": 1,
+                               "dividendSource": "yahoo", "dividendUpdatedAt": self.OLD, "dividends": []}
+        before = previous if previous is not None else {
+            "updatedAt": self.OLD, "rates": {"CNY": 1, "USD": 7, "HKD": 0.9},
+            "quotes": {"600000.SH": quote(10), "600001.SH": quote(20)}}
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "market.json"
+            output.write_text(json.dumps(before), encoding="utf-8")
+            with mock.patch.multiple(
+                market, OUTPUT_PATH=output, load_config=lambda: {"staleDays": 7},
+                load_symbol_universe=lambda: ["600000.SH", "600001.SH"],
+                fetch_quotes=tencent or fail, fetch_backup_price=backup or (lambda _symbol: {}),
+                fetch_yahoo_chart_dividend_events=fail, fetch_rates=rates or fail,
+                fetch_announced_dividends=lambda _list: ({}, set())
+            ), mock.patch.object(market.time, "sleep"), mock.patch.object(market.yf, "Ticker", side_effect=fail), mock.patch("builtins.print"):
+                market.main()
+            return json.loads(output.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def fresh(symbol, price):
+        return {"symbol": symbol, "name": symbol, "market": "CN", "currency": "CNY", "price": price, "previousClose": price - 0.5,
+                "priceUpdatedAt": market.utc_now_iso(), "tradedOn": "2026-08-18"}
+
+    def test_all_failed_keeps_old_time(self):
+        out = self.run_main()
+        self.assertEqual(out["updatedAt"], self.OLD)
+        self.assertEqual(out["ratesUpdatedAt"], self.OLD)
+        self.assertEqual({q["priceUpdatedAt"] for q in out["quotes"].values()}, {self.OLD})
+        self.assertEqual(out["quotes"]["600000.SH"]["price"], 10)
+
+    def test_partial_failure_marks_only_the_old_one(self):
+        out = self.run_main(tencent=lambda _list: {"600000.SH": self.fresh("600000.SH", 11)}, rates=lambda: {"CNY": 1, "USD": 7.1, "HKD": 0.91})
+        self.assertGreater(out["updatedAt"], self.OLD)
+        self.assertGreater(out["ratesUpdatedAt"], self.OLD)
+        self.assertEqual(out["updatedAt"], out["quotes"]["600000.SH"]["priceUpdatedAt"])
+        self.assertEqual(out["quotes"]["600001.SH"]["priceUpdatedAt"], self.OLD)
+        self.assertEqual(out["quotes"]["600001.SH"]["price"], 20)
+        self.assertEqual(out["quotes"]["600000.SH"]["tradedOn"], "2026-08-18")
+
+    def test_backup_source_is_tried_before_reusing_old_price(self):
+        asked = []
+
+        def backup(symbol):
+            asked.append(symbol)
+            return {"price": 21, "priceUpdatedAt": market.utc_now_iso(), "tradedOn": "2026-08-18"}
+
+        out = self.run_main(tencent=lambda _list: {"600000.SH": self.fresh("600000.SH", 11)}, backup=backup)
+        self.assertEqual(asked, ["600001.SH"], "已经取到的不必再问备用来源")
+        self.assertEqual(out["quotes"]["600001.SH"]["price"], 21)
+        self.assertGreater(out["quotes"]["600001.SH"]["priceUpdatedAt"], self.OLD)
+        self.assertNotIn("previousClose", out["quotes"]["600001.SH"], "新价格不能配旧昨收")
+
+    def test_rates_never_fetched_are_marked(self):
+        self.assertEqual(self.run_main(previous={})["ratesUpdatedAt"], "")
+
+    def test_rates_stay_unfetched_until_they_really_arrive(self):
+        price = lambda _list: {"600000.SH": self.fresh("600000.SH", 11)}
+        first = self.run_main(previous={}, tencent=price)
+        second = self.run_main(previous=first, tencent=price)
+        self.assertTrue(second["updatedAt"])
+        self.assertEqual([first["ratesUpdatedAt"], second["ratesUpdatedAt"]], ["", ""], "股票取到了，不等于汇率也取到了")
+        third = self.run_main(previous=second, tencent=price, rates=lambda: {"CNY": 1, "USD": 7.12, "HKD": 0.91})
+        self.assertTrue(third["ratesUpdatedAt"])
+        self.assertEqual(self.run_main(previous=third, tencent=price)["ratesUpdatedAt"], third["ratesUpdatedAt"])
+
+    def test_trade_date_formats(self):
+        for value, want in (("20261225161459", "2026-12-25"), ("2026/12/24 11:59:59", "2026-12-24"), ("2026-12-24 13:00:01", "2026-12-24"), ("", ""), ("abc", "")):
+            self.assertEqual(market.parse_trade_date(value), want)
+
+    def test_backup_price_uses_last_two_closes(self):
+        from datetime import datetime
+        from unittest import mock
+        closes = {datetime(2026, 8, 14): 9.5, datetime(2026, 8, 17): 9.8, datetime(2026, 8, 18): float("nan")}
+        with mock.patch.object(market.yf, "Ticker") as ticker:
+            ticker.return_value.history.return_value = {"Close": closes}
+            got = market.fetch_backup_price("600000.SH")
+        self.assertEqual((got["price"], got["previousClose"], got["tradedOn"]), (9.8, 9.5, "2026-08-17"))
+
+
 if __name__ == "__main__":
     unittest.main()
 

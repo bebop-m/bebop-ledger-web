@@ -6,9 +6,12 @@
 运行：python -m unittest discover -s tests -p "test_*.py"
 """
 
+import base64
 import importlib.util
+import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "settle_private_portfolio.py"
 _spec = importlib.util.spec_from_file_location("settle_private_portfolio", SCRIPT)
@@ -253,6 +256,30 @@ class PurgeResurrectedLedgerTest(unittest.TestCase):
                            ignored=["TEST.HK|2026-06-02|1|HKD"]),
             make_market(), "2026-07-10")
         self.assertEqual(len(out["dividendLedger"]), 1, "已确认的真金到账不能被静默抹掉")
+
+
+class NewFormatTest(unittest.TestCase):
+    """V3 的新账本由 Node 版结算。这里读到了要拒绝，不能当成空账写回去。"""
+
+    def test_newer_or_unreadable_payload_is_refused(self):
+        book = make_portfolio()
+        for payload in ({**book, "version": 6}, {**book, "ledgerInfo": {"id": "x"}},
+                        {"type": "bebop-ledger-exchange", "format": 1, "ledger": book},
+                        {"state": book}, {**book, "holdings": None}, {}, [], None):
+            with self.assertRaises(ValueError):
+                settle.settle_portfolio(payload, make_market(), "2026-07-10")
+
+
+class LargeFileTest(unittest.TestCase):
+    """GitHub 的文件接口超过 1 MB 就不给内容，要按版本号另取。"""
+
+    def test_content_is_read_from_the_blob(self):
+        text = base64.b64encode(json.dumps(make_portfolio()).encode("utf-8")).decode("ascii")
+        answers = [{"sha": "s1", "size": 2_000_000, "encoding": "none", "content": ""}, {"content": text}]
+        with mock.patch.object(settle.requests, "get", side_effect=[mock.Mock(json=lambda body=body: body) for body in answers]) as get:
+            payload, sha = settle.fetch_github_json("a/b", "data/portfolio.json", "token")
+        self.assertEqual((payload["version"], sha), (5, "s1"))
+        self.assertTrue(get.call_args_list[1].args[0].endswith("/repos/a/b/git/blobs/s1"))
 
 
 class IpoRoundsPassthroughTest(unittest.TestCase):

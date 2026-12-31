@@ -1425,10 +1425,10 @@ export function getAnnualShareCardMarkup(year) {
 /* 名称后的 4px 金点 = 这只股票有在途 / 已公告但还没确认到账的股息事件。
    forecast 只是节奏预估、received 已经落袋，都不点亮。
    导出供 tests/core.test.mjs 钉规则：真实数据常年只有 forecast，UI 上造不出正向用例。 */
-export function getPendingDividendSymbols() {
+export function getPendingDividendSymbols(today = new Date()) {
   const live = new Set(['pending', 'due', 'announced']);
   const symbols = new Set();
-  computeDividendCalendar(new Date(), 'all').allDetails.forEach((entry) => {
+  computeDividendCalendar(today, 'all').allDetails.forEach((entry) => {
     if (entry && live.has(entry.status)) symbols.add(entry.symbol);
   });
   return symbols;

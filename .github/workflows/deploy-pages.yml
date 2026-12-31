@@ -16,6 +16,9 @@ on:
       - completed
   workflow_dispatch:
 
+env:
+  TZ: Asia/Shanghai
+
 permissions:
   contents: read
   pages: write
@@ -34,6 +37,29 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 检查要从切换前的提交构建旧版
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 只发布构建产物：带内容指纹的脚本与样式，加上公共数据文件。
+      # 设计稿、测试、脚本等仓库里的其他文件不再随站点上线。
+      # 每次发布都在同一份代码上先测再构建，包括行情更新触发的。有一项不过就不发布，线上保持原样
+      - name: Unit tests
+        run: npm run test:js && npm run test:v3
+
+      - name: Build V3
+        run: node scripts/v3/release.mjs --final
+
+      - name: Browser check
+        run: npm run v3:live -- --jobs=1
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -41,7 +67,7 @@ jobs:
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist-release
 
       - name: Deploy to Pages
         id: deployment

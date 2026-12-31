@@ -45,6 +45,8 @@ function handleModalKeydown(event) {
   if (event.key === 'Enter') { event.preventDefault(); handleModalSave(); }
 }
 
+const MODAL_CLOSE_FALLBACK_MS = 420;
+
 export function closeModal() {
   if (_keydownHandler) { document.removeEventListener('keydown', _keydownHandler, true); _keydownHandler = null; }
   if (_quoteFetchTimer) { window.clearTimeout(_quoteFetchTimer); _quoteFetchTimer = null; }
@@ -52,7 +54,18 @@ export function closeModal() {
   const mask = refs.modalRoot.querySelector('.modal-mask'), sheet = refs.modalRoot.querySelector('.modal-sheet');
   if (mask && sheet) {
     mask.classList.add('is-closing'); sheet.classList.add('is-closing');
-    sheet.addEventListener('animationend', () => { state.modal = null; state.modalPayload = null; document.body.classList.remove('modal-open'); refs.modalRoot.innerHTML = ''; }, { once: true });
+    /* 收尾不能只等 animationend：页面在后台、系统关了动效或动画被打断时它不会触发，
+       抽屉就永远关不掉。加一个兜底定时器，谁先到谁收尾，且只收一次；
+       期间若已经开了新抽屉（sheet 不再挂在文档里），就不要动它。 */
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (!sheet.isConnected) return;
+      state.modal = null; state.modalPayload = null; document.body.classList.remove('modal-open'); refs.modalRoot.innerHTML = '';
+    };
+    sheet.addEventListener('animationend', finish, { once: true });
+    window.setTimeout(finish, MODAL_CLOSE_FALLBACK_MS);
   } else { state.modal = null; state.modalPayload = null; document.body.classList.remove('modal-open'); refs.modalRoot.innerHTML = ''; }
 }
 

@@ -1106,6 +1106,10 @@ def normalize_quote_entry(symbol, quote, stale_days):
     prev_close = safe_float(quote.get('previousClose'), 0.0)
     if prev_close > 0:
         entry['previousClose'] = round(prev_close, 6)
+    # 价格真正取到的时间，与成交的那一天。沿用旧价时两者都不动
+    for key in ('priceUpdatedAt', 'tradedOn'):
+        if entry['price'] > 0 and quote.get(key):
+            entry[key] = str(quote[key])
     entry.update(build_dividend_payload_from_quote(quote, stale_days))
     entry['dividends'] = normalize_dividend_events(quote.get('dividends'), symbol, entry['currency'])
     return entry
@@ -1120,6 +1124,11 @@ def merge_quote_snapshots(base_quotes, next_quotes, stale_days):
     for symbol, next_quote in (next_quotes or {}).items():
         base = merged.get(symbol) or {}
         combined = {**base, **(next_quote or {})}
+        # 换了新价格，昨收和成交日就要跟着换；新来源没给的宁可空着，不与旧的混用
+        if (next_quote or {}).get('priceUpdatedAt'):
+            for key in ('previousClose', 'tradedOn'):
+                if not next_quote.get(key):
+                    combined.pop(key, None)
         # Preserve existing dividend fields when the incoming quote has none.
         if not any(k in (next_quote or {}) for k in dividend_keys):
             for k in dividend_keys:
@@ -1176,6 +1185,12 @@ def parse_tencent_quote_payload(payload):
         yield match.group(1), match.group(2).split('~')
 
 
+def parse_trade_date(value):
+    """腾讯各市场写法不同：20261225161459、2026/12/24 16:08:10、2026-12-24 16:00:01。"""
+    digits = re.sub(r'\D', '', str(value or ''))[:8]
+    return normalize_date_string(f'{digits[:4]}-{digits[4:6]}-{digits[6:]}') if len(digits) == 8 else ''
+
+
 def fetch_quotes(watchlist):
     quotes = {}
     tencent_code_map = {to_tencent_symbol(symbol): symbol for symbol in watchlist}
@@ -1207,7 +1222,9 @@ def fetch_quotes(watchlist):
                 'market': market,
                 'currency': currency,
                 'price': round(price, 6),
-                'previousClose': round(safe_float(fields[4], 0), 6)
+                'previousClose': round(safe_float(fields[4], 0), 6),
+                'priceUpdatedAt': utc_now_iso(),
+                'tradedOn': parse_trade_date(fields[30]) if len(fields) > 30 else ''
             }
 
     return quotes
@@ -1324,6 +1341,27 @@ def extract_latest_price(ticker, history):
     return 0.0
 
 
+def fetch_backup_price(symbol):
+    """腾讯没有给出这只的价格时，从 yfinance 取最近两个收盘价。取不到返回空。"""
+    ticker = yf.Ticker(to_yfinance_symbol(symbol))
+    history = ticker.history(period='10d', interval='1d', auto_adjust=False, actions=False)
+    try:
+        closes = [(day, safe_float(value, 0.0)) for day, value in iter_series_items(history['Close'])]
+    except Exception:
+        closes = []
+    closes = [(day, value) for day, value in closes if value > 0]
+    if closes:
+        day, price = closes[-1]
+        return {
+            'price': round(price, 6),
+            'previousClose': round(closes[-2][1], 6) if len(closes) > 1 else 0,
+            'priceUpdatedAt': utc_now_iso(),
+            'tradedOn': day.date().isoformat() if hasattr(day, 'date') else normalize_date_string(day)
+        }
+    price = extract_latest_price(ticker, history)
+    return {'price': price, 'priceUpdatedAt': utc_now_iso()} if price > 0 else {}
+
+
 def build_cached_quote(symbol, previous_quote, stale_days, error_text=''):
     cached_quote = normalize_quote_entry(symbol, previous_quote or {}, stale_days)
     market, currency = infer_market_currency(symbol)
@@ -1427,23 +1465,26 @@ def fetch_yfinance_snapshot(symbol, previous_quote, stale_days):
     return normalize_quote_entry(symbol, quote, stale_days)
 
 
-def fetch_market_snapshot(symbol, previous_quote, stale_days):
+def fetch_market_snapshot(symbol, previous_quote, stale_days, run_started=''):
     previous_quote = normalize_quote_entry(symbol, previous_quote or {}, stale_days)
     market, fallback_currency = infer_market_currency(symbol)
     quote_currency = normalize_currency_code(previous_quote.get('currency'), fallback_currency)
 
     # Tencent prices are merged before this step. Prefer them so dividend
     # refresh is not blocked by yfinance quote rate limits.
+    # 有价格但不是这一轮取到的，也要试备用来源，不能拿旧价当新价。
     price = safe_float(previous_quote.get('price'), 0.0)
-    if price <= 0:
+    backup = {}
+    if price <= 0 or str(previous_quote.get('priceUpdatedAt') or '') < run_started:
         try:
-            ticker = yf.Ticker(to_yfinance_symbol(symbol))
-            history = ticker.history(period='10d', interval='1d', auto_adjust=False, actions=False)
-            price = extract_latest_price(ticker, history)
+            backup = fetch_backup_price(symbol)
         except Exception as error:
             print(f'yfinance price history skipped for {symbol}: {error}')
+        price = backup.get('price') or price
         if price <= 0:
             print(f'warning: no price available for {symbol}, using 0')
+        elif not backup:
+            print(f'price kept from cache for {symbol}')
 
     dividend_fetch_error = ''
     dividend_events = []
@@ -1480,7 +1521,8 @@ def fetch_market_snapshot(symbol, previous_quote, stale_days):
         'name': str(previous_quote.get('name') or symbol).strip() or symbol,
         'market': market,
         'currency': quote_currency,
-        'price': price
+        'price': price,
+        **backup
     }
 
     if dividend_fetch_error and not dividend_events:
@@ -1516,7 +1558,7 @@ def fetch_market_snapshot(symbol, previous_quote, stale_days):
     return normalize_quote_entry(symbol, quote, stale_days)
 
 
-def fetch_yfinance_snapshots(watchlist, previous_quotes, stale_days):
+def fetch_yfinance_snapshots(watchlist, previous_quotes, stale_days, run_started=''):
     snapshots = {}
     previous_quotes = previous_quotes or {}
 
@@ -1529,6 +1571,7 @@ def fetch_yfinance_snapshots(watchlist, previous_quotes, stale_days):
                 symbol,
                 previous_quote,
                 stale_days,
+                run_started,
                 retries=2,
                 delay_seconds=1
             )
@@ -1555,11 +1598,20 @@ def seed_quotes_from_previous(previous_snapshot, watchlist, stale_days):
     seeded = {}
     for symbol in watchlist:
         if symbol in previous_quotes:
-            seeded[symbol] = normalize_quote_entry(symbol, previous_quotes[symbol], stale_days)
+            # 旧文件没有逐只的时间，只能认定最晚不超过那份文件
+            quote = {'priceUpdatedAt': previous_snapshot.get('updatedAt') or '', **previous_quotes[symbol]}
+            seeded[symbol] = normalize_quote_entry(symbol, quote, stale_days)
     return seeded
 
 
+def latest_price_time(quotes, fallback=''):
+    """整份行情的时间：最近一次真正取到价格的时间。一只都没取到就保持原来的时间。"""
+    times = [str(quote.get('priceUpdatedAt') or '') for quote in (quotes or {}).values()]
+    return max([value for value in times if value], default=str(fallback or ''))
+
+
 def main():
+    run_started = utc_now_iso()
     config = load_config()
     watchlist = load_symbol_universe()
     previous_snapshot = load_previous_snapshot()
@@ -1567,6 +1619,11 @@ def main():
 
     quotes = seed_quotes_from_previous(previous_snapshot, watchlist, config['staleDays'])
     rates = {**DEFAULT_RATES, **(previous_snapshot.get('rates') or {})}
+    # 写明为空的，是从来没取到过汇率，要一直空到真正取到。只有旧文件没有这一项，才按整份文件的时间算
+    if 'ratesUpdatedAt' in previous_snapshot:
+        rates_updated_at = previous_snapshot['ratesUpdatedAt'] or ''
+    else:
+        rates_updated_at = (previous_snapshot.get('updatedAt') if previous_snapshot.get('rates') else '') or ''
 
     # Step 1: Fetch Tencent prices first — they serve as price fallback for yfinance.
     try:
@@ -1576,9 +1633,9 @@ def main():
         print(f'tencent quote refresh skipped: {error}')
 
     # Step 2: Fetch yfinance snapshots (dividends + price).
-    # If yfinance price fails, it falls back to cached/Tencent price from step 1.
+    # A symbol Tencent did not price in this run tries yfinance before keeping its cached price.
     try:
-        fresh_quotes = fetch_yfinance_snapshots(watchlist, quotes, config['staleDays'])
+        fresh_quotes = fetch_yfinance_snapshots(watchlist, quotes, config['staleDays'], run_started)
         quotes = merge_quote_snapshots(quotes, fresh_quotes, config['staleDays'])
     except Exception as error:
         print(f'yfinance snapshot refresh skipped: {error}')
@@ -1593,6 +1650,7 @@ def main():
 
     try:
         rates = fetch_with_retry('fx rates', fetch_rates, retries=3, delay_seconds=2)
+        rates_updated_at = utc_now_iso()
     except Exception as error:
         print(f'fx refresh skipped: {error}')
 
@@ -1624,7 +1682,8 @@ def main():
             'dividendHistoryPeriod': DIVIDEND_HISTORY_PERIOD,
             'dividendVerify': 'disabled'
         },
-        'updatedAt': utc_now_iso(),
+        'updatedAt': latest_price_time(quotes, previous_snapshot.get('updatedAt')),
+        'ratesUpdatedAt': rates_updated_at,
         'rates': rates,
         'quotes': quotes
     }

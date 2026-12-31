@@ -1,0 +1,34 @@
+/* 美股哪天开市（G1）。用来分清“那天休市”和“指数还没更新”：休市可以沿用前一个收盘，没更新不行。
+   按纽约交易所的休市规则推算，再加上几次临时休市。和 2005 年以来的实际交易日逐日对过。 */
+const at = (date) => new Date(`${date}T00:00:00Z`);
+const iso = (year, month, day) => new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+export const addDays = (date, count) => new Date(at(date).getTime() + count * 86400000).toISOString().slice(0, 10);
+const weekday = (date) => at(date).getUTCDay();
+/* 周六、周日退到周五，各地股市都一样 */
+export const weekdayOf = (date) => (date ? addDays(date, { 6: -1, 0: -2 }[weekday(date)] || 0) : null);
+const nth = (year, month, day, count) => { const first = iso(year, month, 1); return addDays(first, (day - weekday(first) + 7) % 7 + 7 * (count - 1)); };
+const lastOf = (year, month, day) => { const end = iso(year, month + 1, 0); return addDays(end, -((weekday(end) - day + 7) % 7)); };
+/* 周六的提前到周五，周日的顺延到周一 */
+const observed = (date) => addDays(date, { 6: -1, 0: 1 }[weekday(date)] || 0);
+function easter(year) {
+  const [a, b, c] = [year % 19, Math.floor(year / 100), year % 100];
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((8 * b + 13) / 25) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return iso(year, Math.floor(n / 31), n % 31 + 1);
+}
+// 国葬日与飓风
+const ONCE = ['2007-01-02', '2012-10-29', '2012-10-30', '2018-12-05', '2025-01-09'];
+const years = new Map();
+function closedIn(year) {
+  if (!years.has(year)) {
+    const newYear = iso(year, 1, 1);
+    years.set(year, new Set([
+      // 元旦在周六时不补休
+      weekday(newYear) === 6 ? '' : observed(newYear), nth(year, 1, 1, 3), nth(year, 2, 1, 3), addDays(easter(year), -2), lastOf(year, 5, 1), year >= 2022 ? observed(iso(year, 6, 19)) : '',
+      observed(iso(year, 7, 4)), nth(year, 9, 1, 1), nth(year, 11, 4, 4), observed(iso(year, 12, 25)), ...ONCE
+    ]));
+  }
+  return years.get(year);
+}
+export const isTradingDay = (date) => weekday(date) % 6 !== 0 && !closedIn(Number(date.slice(0, 4))).has(date);

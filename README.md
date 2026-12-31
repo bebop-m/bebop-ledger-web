@@ -235,6 +235,7 @@ Bebop Ledger 不是行情交易终端，也不替代券商对账单。它更像�
 - 按钮按下即时缩放或变色；刷新、同步、成功和错误都有持续状态或 toast。
 - 云同步在后台等待新证券行情时不会锁住整个页面。
 - 金额遮罩会把已渲染数字替换成掩码，但它只是临时视觉隐私，不是加密。
+- 页面切换写入浏览器历史：系统返回键回到上一页，抽屉开着时先收起抽屉；地址里的 `#页面名` 可直接打开对应页面。
 - 弹窗支持 `Escape` 关闭、`Enter` 保存，并自动聚焦首个输入框。
 - 系统开启“减少动态效果”“减少透明度”或“增强对比度”时，界面会分别关闭主要转场、改用实色表面或加强分隔线。
 
@@ -341,6 +342,10 @@ Bebop Ledger 不是行情交易终端，也不替代券商对账单。它更像�
 
 前端 `revenue.js` 与云端 `settle_private_portfolio.py` 是同一套结算逻辑的两个实现：除息权利冻结、经济身份容差、canonical sourceId（`1` 与 `1.0` 归一）、归档重建全部对齐，并由跨端一致性测试固化。任何一端结算后，另一端读到的快照都能得出相同结果。
 
+`scripts/settle_private_portfolio.mjs` 是 Node 版结算脚本，直接加载浏览器端的模块，需要 Node 22 或更新，不用安装依赖。它认得两种账本：旧版的 `portfolio.json` 走 `src/revenue.js`，V3 的 `ledger-v3.json` 走 `src/commands/settle.js`，和打开 V3 时是同一套规则。命令行参数与 Python 版一致，另有 `--dry-run` 只算不写。私有仓的定时工作流切换过去之前，Python 版仍是线上在用的实现。
+
+三方（页面、Node、Python）的派息、置信度、年度归档和快照由 `tests/v3/settle.test.mjs` 逐项对照。行情比账上的记录还旧时，两份脚本都不会把那条记录当成撤回的公告清掉。Python 版只处理旧版账本，读到新格式会报错退出，不写回。
+
 ### 云同步的合并语义
 
 点云按钮不再是单向覆盖，而是“先合并、后写回”：
@@ -381,7 +386,7 @@ Bebop Ledger 不是行情交易终端，也不替代券商对账单。它更像�
 - 删除墓碑（被删派息、流水与持仓的删除记录）
 - 年度手填、自动归档与年度持仓
 - 当前现金余额、现金基准日、交易持仓起点、负债和界面偏好
-- GitHub Personal Access Token（单独的 sessionStorage key，关闭会话后清除）
+- GitHub Personal Access Token（单独的 localStorage key，长期保存在本机；iOS 回收进程会清空 sessionStorage，所以没有用会话级存储）
 
 ### 私有仓库
 
@@ -393,13 +398,13 @@ Bebop Ledger 不是行情交易终端，也不替代券商对账单。它更像�
 
 公开仓库中的源码、配置和 `data/` 公共快照都可被任何人读取。`watchlist.json` 公开证券池，但不应包含数量、成本或个人备注。
 
-当前 Pages 工作流上传整个已检出的仓库目录，并非部署白名单。因此：
+Pages 工作流只发布 `npm run build` 的产物：带内容指纹的脚本与样式，加上 `config.json` 和 `data/` 下的公共数据文件。设计稿、测试和脚本不再随站点上线，但仓库本身是公开的：
 
 > 任何提交到这个公开仓库的文件，都必须按“最终可能公开”处理。不要只依赖文件名或目录位置判断隐私。
 
 `.gitignore` 已阻止 `data/portfolio.json` 和 `data/portfolio_snapshot.json` 被新增提交，但它不能保护已经进入 Git 历史的秘密。若敏感文件曾经提交过，必须清理 Git 历史并轮换相关凭据。
 
-GitHub Token 只保存在当前站点域的 sessionStorage 中；旧版本的 localStorage Token 会在首次读取后迁移并删除。仍建议使用 fine-grained token，只授权公开与私有两个目标仓库，并限制为所需的 Contents / Actions 权限。不要在共享设备或不可信浏览器配置中填写 Token。
+GitHub Token 长期保存在当前站点域的 localStorage 中，页面内任何脚本都能读到它。因此务必使用 fine-grained token，只授权公开与私有两个目标仓库，并限制为所需的 Contents / Actions 权限。不要在共享设备或不可信浏览器配置中填写 Token。
 
 前端实时行情使用腾讯 JSONP，会把第三方脚本加载进当前页面上下文。它便于无后端获取行情，但安全级别不等同于隔离的服务端代理；这也是保存高权限 Token 时必须限制授权范围的原因。
 
@@ -488,8 +493,9 @@ npm run build
 - `tests/audit-regression.test.mjs`：端到端审计回归——经济去重、同日现金与股息顺序互换、撤销确认对称性、跨年归属、未验证历史条目排除、跨页口径一致等边界契约。
 - `tests/test_settle_private_portfolio.py`、`test_migrate_portfolio_v5.py`：云端结算与 v5 迁移的跨端一致性（sourceId 归一、删除墓碑、除息权利冻结）。
 - `tests/test_update_market_data.py`：公共数据管道的跨源派息折叠与 TTM 计算。
+- `tests/settle-node.test.mjs`：Node 版结算脚本的建账、幂等与删除不复活。
 
-`npm run build` 生成 `dist/` 用于校验，但当前 Pages 工作流直接发布仓库中的静态源码，不使用 `dist/`。
+`npm run build` 生成 `dist/`，Pages 工作流发布的就是这个目录。`npm run preview` 可以在本地打开构建后的版本。`.github/workflows/test.yml` 在推送到 `main`（纯数据提交除外）和提 PR 时运行全部测试。
 
 ### 手动刷新公共数据
 

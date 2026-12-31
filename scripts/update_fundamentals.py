@@ -441,16 +441,17 @@ def load_previous():
         return {}
     try:
         payload = json.loads(OUTPUT_PATH.read_text(encoding='utf-8-sig'))
-        companies = payload.get('companies')
-        return companies if isinstance(companies, dict) else {}
+        return payload if isinstance(payload.get('companies'), dict) else {}
     except Exception:
         return {}
 
 
 def main():
     symbols = load_symbol_universe()
-    previous = load_previous()
+    previous_payload = load_previous()
+    previous = previous_payload.get('companies') or {}
     companies = {}
+    refreshed = False
     for symbol in symbols:
         try:
             company = build_company(symbol)
@@ -459,6 +460,7 @@ def main():
             company = None
         if company:
             companies[symbol] = company
+            refreshed = True
             print(f'fundamentals ok for {symbol}: {len(company["years"])} years')
         elif symbol in previous:
             companies[symbol] = previous[symbol]
@@ -469,7 +471,8 @@ def main():
     payload = {
         'ok': True,
         'provider': 'yfinance',
-        'updatedAt': utc_now_iso(),
+        # 一家都没取到，内容还是旧的，时间也保持原样
+        'updatedAt': utc_now_iso() if refreshed else previous_payload.get('updatedAt', ''),
         'companies': companies,
     }
     OUTPUT_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')

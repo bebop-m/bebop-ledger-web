@@ -1,0 +1,52 @@
+/* 设计变量。色值取自定稿的浅色与深色两套，页面不得另写颜色。
+   C1 验收批准三处微调，让文字对比度达到 4.5：浅色 --up 原为 #d34442，深色 --bar 原为 #6967ee，
+   浅色“已到账”标签的文字原与 --down 相同，现单列为 --done。定稿文件保持原样。 */
+:root {
+  color-scheme: light dark;
+  --base: #fff; --bg: #eeeff4; --ink: #131622; --sub: #626a7e; --soft: #f5f6fa; --border: #e9ebf2;
+  --tint: #eeefff; --blue: #5047da; --line: #554ded; --teal: #11af9d; --pale: #bac7f8; --bar: #4f46df;
+  --up: #d14442; --down: #008572; --done: #007b69; --orange: #a55508; --cream: #fff2dd; --shade: #10162a52;
+  /* 环形图的五段和其余。同一色按亮度均分，相邻两段的对比不低于 1.5，黑白也分得开 */
+  --rank1: #231776; --rank2: #4136bc; --rank3: #666adc; --rank4: #9099eb; --rank5: #bcc4f5; --rest: #fff;
+  --font: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang SC", "Noto Sans SC", "Microsoft Yahei", sans-serif;
+
+  /* 版心：手机占满，展开屏与桌面收在一列里 */
+  --column: 640px;
+  --pad: clamp(16px, 5vw, 24px);
+  --head: 56px;
+  --nav: 60px;
+  --hit: 44px;
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  /* 字号的一个单位。跟着系统的字体大小走，最多两倍；上下栏和图里的小字只跟到四分之五。
+     标准大小时正好 1 像素，和定稿一样。 */
+  --u: clamp(1px, .0625rem, 2px);
+  --u-fixed: min(var(--u), 1.25px);
+
+  --ease: cubic-bezier(.22, 1, .36, 1);
+}
+/* 默认跟随系统，在账本设置里选过就按选的。两处是同一套色值 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --base: #11151e; --bg: #090b10; --ink: #f1f3fb; --sub: #a0aabe; --soft: #1c2230; --border: #282f3e;
+    --tint: #262947; --blue: #999afe; --line: #8e93ff; --teal: #2cc8ae; --pale: #525f87; --bar: #6664eb;
+    --up: #ff8187; --down: #3dcaae; --done: #3dcaae; --orange: #ffbf60; --cream: #3e3023; --shade: #0009;
+    --rank1: #d6dcfd; --rank2: #a4adfa; --rank3: #777feb; --rank4: #575bbd; --rank5: #3f437f; --rest: #11151e;
+  }
+}
+:root[data-theme="dark"] {
+  --base: #11151e; --bg: #090b10; --ink: #f1f3fb; --sub: #a0aabe; --soft: #1c2230; --border: #282f3e;
+  --tint: #262947; --blue: #999afe; --line: #8e93ff; --teal: #2cc8ae; --pale: #525f87; --bar: #6664eb;
+  --up: #ff8187; --down: #3dcaae; --done: #3dcaae; --orange: #ffbf60; --cream: #3e3023; --shade: #0009;
+  --rank1: #d6dcfd; --rank2: #a4adfa; --rank3: #777feb; --rank4: #575bbd; --rank5: #3f437f; --rest: #11151e;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* iPhone 上“更大字体”只经这个系统字体名给到网页，标准大小是 17 */
+@supports (-webkit-touch-callout: none) {
+  :root { font: -apple-system-body; --u: clamp(1px, calc(1rem / 17), 2px); }
+}

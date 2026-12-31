@@ -1,0 +1,35 @@
+name: Update History Data
+
+# 草案（I3），还没有启用。标普 500 的数据没有得到同意公开以前用这一份：只攒每天的收盘价，不取也不提交指数
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 13 * * *'   # 约 21:40 CST，行情当天最后一次更新之后
+    - cron: '40 22 * * *'   # 美股收盘后（约 06:40 CST）
+
+permissions:
+  contents: write
+
+jobs:
+  update-history-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Append daily prices
+        run: python scripts/update_price_history.py
+
+      - name: Commit updated data
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add data/price-history.json
+          git diff --staged --quiet || git commit -m "chore: refresh history data"
+          git pull --rebase
+          git push

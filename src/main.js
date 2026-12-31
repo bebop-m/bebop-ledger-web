@@ -26,12 +26,23 @@ import { syncPortfolioToCloud, handleImportFile } from './sync.js';
 import { loadFundamentals, selectFundamentalsSymbol, getFundamentalsMethodPayload } from './fundamentals.js';
 import { loadReportCalendar } from './report-calendar.js';
 
-/* ── Page Navigation ── */
+/* ── Page Navigation ──
+   页面切换同步写入浏览器历史：系统返回键 / 浏览器后退回到上一页而不是退出应用，
+   地址里的 #页面名 可以直接打开对应页面。pageHistory 仍是应用内的返回栈，
+   historyDepth 记录当前处在第几层，用来分辨一次 popstate 是后退还是前进。 */
 const pageHistory = [];
+let historyDepth = 0;
 
-function navigateTo(page, options = {}) {
-  if (!PAGE_KEYS.has(page) || state.activePage === page) return;
-  if (options.recordHistory !== false && state.activePage) pageHistory.push(state.activePage);
+function pageUrl(page) {
+  return `${window.location.pathname}${window.location.search}${page === 'home' ? '' : `#${page}`}`;
+}
+
+function pageFromHash() {
+  const page = window.location.hash.replace(/^#/, '');
+  return PAGE_KEYS.has(page) ? page : '';
+}
+
+function showPage(page, options = {}) {
   closeActiveDividendTooltip(true);
   // 股息日历的回看年份只在年度回顾点进来那一跳生效，任何正常导航都回到当年实时模式
   if (page === 'dividends') mutable.dividendViewYear = options.dividendViewYear || null;
@@ -41,11 +52,40 @@ function navigateTo(page, options = {}) {
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
-function navigateBack() {
-  const fallback = state.activePage === 'annual' ? 'income' : 'home';
-  const previous = pageHistory.pop() || fallback;
-  navigateTo(previous, { recordHistory: false });
+function navigateTo(page, options = {}) {
+  if (!PAGE_KEYS.has(page) || state.activePage === page) return;
+  const entry = { page, dividendViewYear: options.dividendViewYear || null };
+  if (options.recordHistory !== false) {
+    if (state.activePage) pageHistory.push(state.activePage);
+    historyDepth += 1;
+    window.history.pushState({ ...entry, depth: historyDepth }, '', pageUrl(page));
+  } else {
+    window.history.replaceState({ ...entry, depth: historyDepth }, '', pageUrl(page));
+  }
+  showPage(page, options);
 }
+
+function navigateBack() {
+  // 有应用内的上一页就走浏览器后退，让两套历史保持一致；popstate 负责真正切页
+  if (pageHistory.length && historyDepth > 0) { window.history.back(); return; }
+  const fallback = state.activePage === 'annual' ? 'income' : 'home';
+  navigateTo(fallback, { recordHistory: false });
+}
+
+window.addEventListener('popstate', (event) => {
+  // 抽屉开着时，后退只收起抽屉、页面留在原地：把刚被弹掉的这一层历史补回去
+  if (state.modal) {
+    closeModal();
+    window.history.pushState({ page: state.activePage, dividendViewYear: mutable.dividendViewYear, depth: historyDepth }, '', pageUrl(state.activePage));
+    return;
+  }
+  const entry = event.state && PAGE_KEYS.has(event.state.page) ? event.state : { page: pageFromHash() || 'home', depth: 0 };
+  const depth = Math.max(0, Math.floor(safeNumber(entry.depth, 0)));
+  if (depth < historyDepth) pageHistory.pop();
+  else if (depth > historyDepth && state.activePage) pageHistory.push(state.activePage);
+  historyDepth = depth;
+  if (state.activePage !== entry.page) showPage(entry.page, { dividendViewYear: entry.dividendViewYear });
+});
 
 /* ── Event Bindings ── */
 refs.privacyButton.addEventListener('click', () => { state.showAmounts = !state.showAmounts; saveState(); renderSavedStateQuietly({ animateHoldingReflow: false }); });
@@ -581,6 +621,10 @@ async function boot() {
     applySnapshot(createDefaultSnapshot()); restoreState();
     const healed = migrateIpoTradesToRounds() + pruneOrphanHoldings() + pruneIgnoredDividendLedgerRows();
     if (healed > 0) saveState();
+    // 地址里带 #页面名 时直接进那一页；并把当前页登记为历史的起点
+    const linkedPage = pageFromHash();
+    if (linkedPage) state.activePage = linkedPage;
+    window.history.replaceState({ page: state.activePage, dividendViewYear: null, depth: 0 }, '', pageUrl(state.activePage));
     renderApp();
   }
   catch (error) { console.error('boot render failed, resetting to defaults:', error); applySnapshot(createDefaultSnapshot()); saveState(); renderApp(); }

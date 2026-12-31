@@ -457,20 +457,20 @@ test('holding gold dot lights up only for live dividend events', () => {
     }]
   });
   assert.equal(computeDividendCalendar(TODAY).allDetails.find((e) => e.id === 'div_pending').status, 'pending');
-  assert.ok(getPendingDividendSymbols().has('TEST.HK'), '在途股息应点亮金点');
+  assert.ok(getPendingDividendSymbols(TODAY).has('TEST.HK'), '在途股息应点亮金点');
 
   // 待核对（payDate 已过但没勾确认）→ 也点亮
   state.dividendLedger[0].payDate = '2026-07-08';
   invalidateComputeCache();
   assert.equal(computeDividendCalendar(TODAY).allDetails.find((e) => e.id === 'div_pending').status, 'due');
-  assert.ok(getPendingDividendSymbols().has('TEST.HK'), '待核对股息应点亮金点');
+  assert.ok(getPendingDividendSymbols(TODAY).has('TEST.HK'), '待核对股息应点亮金点');
 
   // 已确认到账 → 熄灭
   state.dividendLedger[0].confirmed = true;
   state.dividendLedger[0].receivedDate = '2026-07-08';
   invalidateComputeCache();
   assert.equal(computeDividendCalendar(TODAY).allDetails.find((e) => e.id === 'div_pending').status, 'received');
-  assert.ok(!getPendingDividendSymbols().has('TEST.HK'), '已到账不该再点亮');
+  assert.ok(!getPendingDividendSymbols(TODAY).has('TEST.HK'), '已到账不该再点亮');
 
   // 已公告未除息（行情机器人写进 quotes 的主路径）→ 点亮
   applyTestSnapshot({
@@ -485,7 +485,7 @@ test('holding gold dot lights up only for live dividend events', () => {
     computeDividendCalendar(TODAY).allDetails.some((e) => e.symbol === 'TEST.HK' && e.status === 'announced'),
     '公告事件应进日历'
   );
-  assert.ok(getPendingDividendSymbols().has('TEST.HK'), '已公告未除息应点亮金点');
+  assert.ok(getPendingDividendSymbols(TODAY).has('TEST.HK'), '已公告未除息应点亮金点');
 
   // 只有节奏预估（forecast）→ 不点亮
   applyTestSnapshot({
@@ -498,7 +498,7 @@ test('holding gold dot lights up only for live dividend events', () => {
   });
   const forecastOnly = computeDividendCalendar(TODAY).allDetails.filter((e) => e.symbol === 'TEST.HK');
   assert.ok(forecastOnly.length > 0 && forecastOnly.every((e) => e.status === 'forecast'), '此例应只剩预估条目');
-  assert.ok(!getPendingDividendSymbols().has('TEST.HK'), '节奏预估不该点亮金点');
+  assert.ok(!getPendingDividendSymbols(TODAY).has('TEST.HK'), '节奏预估不该点亮金点');
 });
 
 test('normalizeSymbol：转债归市与显式后缀', async () => {

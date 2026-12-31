@@ -1,0 +1,57 @@
+/* 只读预览的外壳：起始页、状态胶囊、说明面板。色值取自 V3 定稿。
+   用 shadow DOM 装载，与旧版样式互不影响。 */
+:host {
+  --ink: #131622; --sub: #626a7e; --blue: #5047da; --tint: #eef0fe; --card: #fff; --bg: #eeeff4; --line: #e9ebf2; --good: #0b7a6d;
+  color: var(--ink);
+  font: 400 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  :host { --ink: #f1f2f7; --sub: #a0a7ba; --blue: #a9a4ff; --tint: #262848; --card: #1a1d27; --bg: #101218; --line: #2b2f3c; --good: #4fd0be; }
+}
+* { box-sizing: border-box; }
+button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; text-decoration: none; cursor: pointer; }
+button:focus-visible, a:focus-visible, label:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.page { position: fixed; inset: 0; overflow: auto; background: var(--bg); padding: max(48px, env(safe-area-inset-top)) 21px max(40px, env(safe-area-inset-bottom)); }
+.column { max-width: 402px; margin: 0 auto; }
+h1:focus { outline: none; }
+h1 { margin: 0; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+h2 { margin: 28px 0 10px; font-size: 13px; font-weight: 500; color: var(--sub); }
+p { margin: 10px 0 0; color: var(--sub); }
+.list { background: var(--card); border-radius: 16px; overflow: hidden; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 56px; padding: 10px 16px; position: relative; }
+.row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--line); }
+.row small { display: block; color: var(--sub); font-size: 13px; line-height: 1.4; }
+.row svg { flex: none; color: var(--sub); }
+.row input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.row { cursor: pointer; }
+
+/* 胶囊浮在内容上方、弹层下方，不挡旧版的保存区 */
+.pill { position: fixed; z-index: 25; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgb(19 22 34 / .12); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.pill i.warn, .value.warn { background: none; color: #d34442; }
+.pill i.warn { background: #d34442; }
+
+dialog { width: min(402px, 100vw); max-width: none; max-height: 88dvh; margin: auto auto 0; padding: 24px 21px calc(24px + env(safe-area-inset-bottom)); border: 0; border-radius: 24px 24px 0 0; background: var(--card); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgb(19 22 34 / .32); }
+dialog h1 { font-size: 20px; }
+@media (min-width: 600px) { dialog { margin: auto; border-radius: 24px; } }
+dl { margin: 16px 0 0; }
+dl div { display: flex; justify-content: space-between; gap: 24px; padding: 12px 0; border-top: 1px solid var(--line); }
+dl div:first-child { border-top: 0; }
+dt { color: var(--sub); flex: none; }
+dd { margin: 0; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+.value.good { color: var(--good); }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.links { margin-top: 12px; border-radius: 0; }
+.links .row { padding-inline: 0; }
+.links .row + .row::before { left: 0; }
+.button { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 14px; background: var(--tint); color: var(--blue); font-weight: 500; text-align: center; }
+.notice { position: fixed; z-index: 60; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 12px 18px; border-radius: 14px; background: #131622; color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise .24s cubic-bezier(.22, 1, .36, 1); }
+  .notice { animation: rise .2s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes rise { from { opacity: 0; translate: 0 12px; } }
+}
+.row[hidden] { display: none; }

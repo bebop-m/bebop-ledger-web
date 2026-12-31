@@ -15,6 +15,7 @@ import requests
 DEFAULT_RATES = {"CNY": 1, "USD": 7.22, "HKD": 0.92}
 PAYDATE_LAG_DAYS = {"CN": 0, "HK": 30, "US": 14}
 LOCAL_TZ = timezone(timedelta(hours=8))
+SNAPSHOT_VERSION = 5  # 旧版账本的格式。新账本（ledger-v3.json）由 Node 版结算，这里不碰
 
 
 def safe_float(value, default=0.0):
@@ -283,6 +284,17 @@ def effective_holdings(portfolio):
     return holdings
 
 
+def require_legacy_portfolio(payload):
+    """只收旧版账本。新格式、包着一层的、没有持仓列表的，以前会被当成空账写回去，现在直接拒绝。"""
+    if not isinstance(payload, dict):
+        raise ValueError("invalid portfolio snapshot: not an object")
+    if "ledgerInfo" in payload or payload.get("type") == "bebop-ledger-exchange" \
+            or safe_float(payload.get("version"), 0) > SNAPSHOT_VERSION:
+        raise ValueError("invalid portfolio snapshot: newer format, use settle_private_portfolio.mjs")
+    if not isinstance(payload.get("holdings"), list) and not isinstance(payload.get("positions"), list):
+        raise ValueError("invalid portfolio snapshot: holdings missing")
+
+
 def normalize_snapshot(snapshot):
     result = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
     holdings = result.get("holdings")
@@ -471,13 +483,36 @@ def normalize_economic_entries(items, rates=None):
     return result
 
 
+def ipo_in_transit(portfolio):
+    """打新缴了款还没卖出的那部分，按成本算进净资产。与前端 computeIpoRounds 同口径。"""
+    total = 0.0
+    for item in portfolio.get("ipoRounds", []):
+        if not isinstance(item, dict):
+            continue
+        shares = max(0.0, round_decimal(item.get("shares"), 6))
+        cost = max(0.0, round_decimal(item.get("costPerShare"), 6))
+        if not str(item.get("name") or "").strip() or not normalize_date(item.get("buyDate") or item.get("date")) or not shares or not cost:
+            continue
+        sold = 0.0
+        for sell in item.get("sells") or []:
+            if isinstance(sell, dict) and normalize_date(sell.get("date")) and round_decimal(sell.get("price"), 6) > 0:
+                sold += max(0.0, round_decimal(sell.get("shares"), 6))
+        rest = max(0.0, shares - sold)
+        if rest > 0.000001:
+            total += round_money(rest * cost)
+    return round_money(total)
+
+
 def build_today_snapshot(portfolio, market, today):
     rates = {**DEFAULT_RATES, **(portfolio.get("rates") or {}), **(market.get("rates") or {})}
     quotes = market.get("quotes") or {}
     total = 0.0
     holdings = []
+    listed = {item.get("symbol") for item in portfolio.get("holdings", []) if isinstance(item, dict)}
     for holding in effective_holdings(portfolio):
         symbol = holding["symbol"]
+        if symbol not in listed and not holding.get("quantity"):
+            continue  # 早已清仓、持仓里也没有的，前端不记
         quote = quotes.get(symbol) or {}
         currency = normalize_currency(quote.get("currency"), infer_currency(symbol))
         shares = max(0.0, safe_float(holding.get("quantity", holding.get("shares", 0.0)), 0.0))
@@ -495,8 +530,8 @@ def build_today_snapshot(portfolio, market, today):
     return {
         "date": today,
         "rates": {"CNY": 1, "USD": rates["USD"], "HKD": rates["HKD"]},
-        "netCny": round_money(total + current_cash - liability),
-        "totalMarketValueCny": round_money(total),
+        "netCny": round_decimal(total + current_cash + ipo_in_transit(portfolio) - liability),
+        "totalMarketValueCny": round_decimal(total),
         "liabilityCny": liability,
         "cashCny": round_money(current_cash) if portfolio.get("currentCashCny") is not None else None,
         "cashModelActive": portfolio.get("currentCashCny") is not None,
@@ -536,7 +571,7 @@ def dividend_context(portfolio, symbol, ex_date, currency):
             "fxRate": resolve_fx(currency, snapshot.get("rates") or {}),
             "taxRate": min(1.0, max(0.0, safe_float((holding or {}).get("taxRate"), 0.0))),
             "bucket": "income" if (holding or {}).get("bucket") == "income" else "core",
-            "confidence": "snapshot" if add_days(snapshot_date, 1) == normalize_date(ex_date) else "replayed",
+            "confidence": "snapshot" if add_days(snapshot_date, 1) == normalize_date(ex_date) else "estimated",
         }
 
     opening_date = normalize_date(portfolio.get("positionOpeningDate"))
@@ -561,7 +596,7 @@ def dividend_context(portfolio, symbol, ex_date, currency):
         "fxRate": resolve_fx(currency, rates),
         "taxRate": parse_tax_rate(holding),
         "bucket": "income" if holding.get("bucket") == "income" else "core",
-        "confidence": "replayed",
+        "confidence": "estimated",
     }
 
 
@@ -573,6 +608,84 @@ def should_preserve_ledger_entry(entry):
     )
 
 
+def parse_time(value):
+    try:
+        parsed = datetime.fromisoformat(str(value or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def feed_time(quote, market):
+    """这只证券的派息是什么时候取的。单只和整份的时间取早的，没写明时间的给 None。"""
+    own, whole = (quote or {}).get("dividendUpdatedAt"), (market or {}).get("updatedAt")
+    times = [parse_time(own if own is not None else whole), parse_time(whole if whole is not None else own)]
+    return None if None in times else min(times)
+
+
+def feed_is_newer(quote, market, entry):
+    """行情是在这条记录之后取的吗。比它早的行情里没有它，是还没收录，不是公告撤回了。"""
+    at = feed_time(quote, market)
+    known = [time for time in (parse_time(normalize_date(entry.get("exDate"))), parse_time(entry.get("createdAt"))) if time]
+    return at is not None and all(at > time for time in known)
+
+
+def day_gap(left, right):
+    return abs((datetime.strptime(left, "%Y-%m-%d") - datetime.strptime(right, "%Y-%m-%d")).days)
+
+
+def same_notice(past, event, since, rates):
+    """行情里的这一条，是不是账上那一次改过口的样子。与前端 arrivals.js 的 sameNotice 一致。"""
+    if past.get("kind") and event.get("kind") and past["kind"] != event["kind"]:
+        return False
+    ex_date = normalize_date(past.get("exDate"))
+    amount = safe_float(past.get("amountPerShare"), 0.0)
+    if not ex_date or amount <= 0:
+        return False
+    days = day_gap(ex_date, event["exDate"])
+    same_pay = bool(event.get("payDate")) and event["payDate"] in past["payDates"]
+    if past.get("currency") == event["currency"] and abs(amount - event["amountPerShare"]) < 1e-9:
+        return days <= (90 if same_pay else 10)
+    base = amount * resolve_fx(past.get("currency"), rates)
+    gap = abs(base - event["amountPerShare"] * resolve_fx(event["currency"], rates)) / base
+    return days <= 10 and ((same_pay and gap <= 0.02) or (ex_date >= since and gap <= 0.2))
+
+
+def reworded_events(portfolio, market, symbol, events):
+    """行情里哪几条其实是账上已有的、或用户删掉的那一次改了口。一次只抵一条，这些不再另建。"""
+    ids = {canonical_source_id(event["sourceId"]) for event in events}
+    since = min((event["exDate"] for event in events), default="")
+    quote = (market.get("quotes") or {}).get(symbol) or {}
+    ledger = [entry for entry in portfolio.get("dividendLedger", []) if isinstance(entry, dict)]
+    settled, open_rows = [], []
+    for entry in ledger:
+        if normalize_symbol(entry.get("symbol")) != symbol or canonical_source_id(entry.get("sourceId")) in ids:
+            continue
+        dates = (normalize_date(entry.get("payDate")), normalize_date(entry.get("receivedDate")))
+        past = {**entry, "payDates": [date for date in dates if date]}
+        if entry.get("confirmed") is True:
+            settled.append(past)
+        elif should_preserve_ledger_entry(entry) or not feed_is_newer(quote, market, entry):
+            open_rows.append(past)
+    marks = {str(item.get("sourceId") or ""): item for item in portfolio.get("dividendLedgerTombstones", []) if isinstance(item, dict)}
+    for source_id in dict.fromkeys([*map(str, portfolio.get("dividendLedgerIgnored", [])), *marks]):
+        parts = source_id.split("|")
+        if len(parts) != 4 or normalize_symbol(parts[0]) != symbol or canonical_source_id(source_id) in ids:
+            continue
+        mark = marks.get(source_id) or {}
+        settled.append({"exDate": parts[1], "amountPerShare": safe_float(parts[2]), "currency": parts[3], "kind": mark.get("kind"),
+                        "payDates": [date for date in [normalize_date(mark.get("incomeDate"))] if date]})
+    taken = set()
+    held = {canonical_source_id(entry.get("sourceId")) for entry in ledger if should_preserve_ledger_entry(entry)}
+    for past in [*settled, *open_rows]:
+        found = [event for event in events if canonical_source_id(event["sourceId"]) not in taken | held
+                 and same_notice(past, event, since, portfolio.get("rates"))]
+        if found:
+            ex_date = normalize_date(past["exDate"])
+            taken.add(canonical_source_id(min(found, key=lambda event: day_gap(event["exDate"], ex_date))["sourceId"]))
+    return taken
+
+
 def reconcile_ledger(portfolio, market):
     quotes = market.get("quotes") or {}
     valid_by_symbol = {}
@@ -582,7 +695,9 @@ def reconcile_ledger(portfolio, market):
         ids = {canonical_source_id(event["sourceId"]) for event in events}
         ex_dates = [event["exDate"] for event in events if event.get("exDate")]
         if ids:
-            valid_by_symbol[normalize_symbol(symbol)] = {"ids": ids, "minExDate": min(ex_dates) if ex_dates else ""}
+            valid_by_symbol[normalize_symbol(symbol)] = {
+                "ids": ids, "minExDate": min(ex_dates) if ex_dates else "", "quote": quote,
+                "reworded": reworded_events(portfolio, market, normalize_symbol(symbol), events)}
 
     kept = []
     removed = 0
@@ -596,6 +711,14 @@ def reconcile_ledger(portfolio, market):
             kept.append(entry)
             continue
         source_id = canonical_source_id(entry.get("sourceId"))
+        # 行情里的这条是另一条的旧说法，留那一条
+        if source_id in valid["reworded"]:
+            removed += 1
+            continue
+        # 行情比这条记录还旧的，没有它只说明还没收录
+        if entry.get("payDateSource") == "manual" or not feed_is_newer(valid["quote"], market, entry):
+            kept.append(entry)
+            continue
         ex_date = normalize_date(entry.get("exDate"))
         if source_id in valid["ids"] or (ex_date and valid["minExDate"] and ex_date < valid["minExDate"]):
             kept.append(entry)
@@ -688,29 +811,36 @@ def rebuild_completed_year_archives(portfolio, today):
     for year in years:
         if year >= current_year:
             continue
+        # 与前端 archiveCompletedYears 逐项一致：年初、年末只认每日快照，算不出的才沿用原来的归档
         previous = existing.get(year) or {}
-        end_net = snapshots.get(year, {}).get("netCny")
-        if end_net is None:
-            end_net = previous.get("yearEndNetCny")
-        start_net = snapshots.get(year - 1, {}).get("netCny")
-        if start_net is None:
-            start_net = (existing.get(year - 1) or {}).get("yearEndNetCny")
-        dividend_has_source = year in ledger_years or year in ignored_years
-        dividend = round_money(dividends.get(year, 0.0)) if dividend_has_source else previous.get("dividendCny", 0.0)
-        net_inflow = round_money(inflows.get(year, 0.0)) if flow_counts.get(year) else previous.get("netInflowCny", 0.0)
-        if end_net is None and not dividend and not net_inflow:
+        end = snapshots.get(year, {}).get("netCny")
+        start = snapshots.get(year - 1, {}).get("netCny")
+        flows = round_money(inflows.get(year, 0.0))
+        received = round_money(dividends.get(year, 0.0))
+        # 第一年没有年初数，用年末减净入金当本金
+        base = start if start is not None and start > 0 else None
+        if base is None and end is not None and end - flows > 0:
+            base = end - flows
+        dividend, dividend_rate = received, received / base if base else None
+        if not (year in ledger_years or year in ignored_years):
+            dividend = previous["dividendCny"] if previous.get("dividendCny") is not None else dividend
+            dividend_rate = previous["dividendYieldRate"] if previous.get("dividendYieldRate") is not None else dividend_rate
+        end_net = end if end is not None else previous.get("yearEndNetCny")
+        net_inflow = flows if flow_counts.get(year) or previous.get("netInflowCny") is None else previous["netInflowCny"]
+        if end_net is None and not dividend > 0 and not net_inflow:
             continue
-        capital_has_source = end_net is not None and start_net is not None and (year in snapshots or year - 1 in snapshots or flow_counts.get(year))
-        capital = round_money(end_net - start_net - net_inflow) if capital_has_source else previous.get("capitalReturnCny")
-        base = start_net if start_net is not None and start_net > 0 else None
+        capital, capital_rate = previous.get("capitalReturnCny"), previous.get("capitalReturnRate")
+        if end is not None and start is not None:
+            capital = round_money(end - start - flows)
+            capital_rate = capital / base if base else None
         candidate = {
             "year": year,
             "dividendCny": dividend,
-            "dividendYieldRate": dividend / base if dividend_has_source and base else previous.get("dividendYieldRate"),
+            "dividendYieldRate": max(0.0, dividend_rate) if dividend_rate is not None else None,
             "yearEndNetCny": end_net,
             "netInflowCny": net_inflow,
             "capitalReturnCny": capital,
-            "capitalReturnRate": capital / base if capital_has_source and capital is not None and base else previous.get("capitalReturnRate"),
+            "capitalReturnRate": capital_rate,
             "archivedAt": (existing.get(year) or {}).get("archivedAt") or now_iso,
             "source": "auto",
         }
@@ -726,6 +856,7 @@ def upsert_current_year_holdings(portfolio, market, today):
     rates = portfolio.get("rates") or DEFAULT_RATES
     quotes = market.get("quotes") or {}
     holdings = []
+    total = 0.0  # 先相加再取整，和前端一致
     for item in effective_holdings(portfolio):
         shares = max(0.0, safe_float(item.get("quantity", item.get("shares")), 0.0))
         if shares <= 0:
@@ -734,6 +865,7 @@ def upsert_current_year_holdings(portfolio, market, today):
         quote = quotes.get(symbol) or {}
         price = max(0.0, safe_float(quote.get("price"), 0.0))
         currency = normalize_currency(quote.get("currency"), infer_currency(symbol))
+        total += price * shares * resolve_fx(currency, rates)
         holdings.append({
             "symbol": symbol,
             "name": str(quote.get("name") or symbol),
@@ -747,7 +879,7 @@ def upsert_current_year_holdings(portfolio, market, today):
         "year": year,
         "date": today,
         "source": "auto",
-        "totalMarketValueCny": round_money(sum(item["marketValueCny"] for item in holdings)),
+        "totalMarketValueCny": round_money(total),
         "holdings": holdings,
     }
     previous = next((item for item in portfolio.get("yearlyHoldings", [])
@@ -762,7 +894,12 @@ def upsert_current_year_holdings(portfolio, market, today):
 
 
 def settle_portfolio(portfolio, market, today):
+    require_legacy_portfolio(portfolio)
     portfolio = normalize_snapshot(portfolio)
+    # 以前写的 replayed 前端不认，读进去就是 estimated，这里统一
+    for entry in portfolio["dividendLedger"]:
+        if isinstance(entry, dict) and entry.get("confidence") == "replayed":
+            entry["confidence"] = "estimated"
     portfolio["rates"] = {**DEFAULT_RATES, **(portfolio.get("rates") or {}), **(market.get("rates") or {})}
     changed = False
     stats = {
@@ -781,6 +918,10 @@ def settle_portfolio(portfolio, market, today):
         changed = True
         stats["snapshotAdded"] = True
 
+    reworded = {}
+    for symbol, quote in (market.get("quotes") or {}).items():
+        events = [event for event in (normalize_dividend_event(item, symbol) for item in (quote or {}).get("dividends") or []) if event]
+        reworded[normalize_symbol(symbol)] = reworded_events(portfolio, market, normalize_symbol(symbol), events)
     removed = reconcile_ledger(portfolio, market)
     if removed:
         changed = True
@@ -848,6 +989,8 @@ def settle_portfolio(portfolio, market, today):
                     existing["updatedAt"] = now_iso
                     stats["ledgerUpdated"] += 1
                     changed = True
+                continue
+            if canonical_source_id(event["sourceId"]) in reworded.get(symbol, ()):
                 continue
             context = dividend_context(portfolio, event["symbol"], event["exDate"], event["currency"])
             if not context:
@@ -944,6 +1087,11 @@ def fetch_github_json(repo, path, token):
     response = requests.get(f"https://api.github.com/repos/{repo}/contents/{path}", headers=github_headers(token), timeout=30)
     response.raise_for_status()
     entry = response.json()
+    if not entry.get("content") and entry.get("size"):
+        # 超过 1 MB 的文件，这个接口不给内容，按版本号另取
+        response = requests.get(f"https://api.github.com/repos/{repo}/git/blobs/{entry['sha']}", headers=github_headers(token), timeout=60)
+        response.raise_for_status()
+        entry = {**entry, "content": response.json().get("content", "")}
     content = base64.b64decode(str(entry.get("content", "")).replace("\n", "")).decode("utf-8")
     return json.loads(content), entry.get("sha")
 

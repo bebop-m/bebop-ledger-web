@@ -220,7 +220,8 @@ def main():
     covered = sorted({event['symbol'] for event in events if event['reportDate'] >= today})
     payload = {
         'ok': True,
-        'updatedAt': utc_now_iso(),
+        # 各来源都没取到时保持原来的时间，下一次运行也会接着重试
+        'updatedAt': utc_now_iso() if fresh_symbols else previous.get('updatedAt', ''),
         'symbolsTotal': len(symbols),
         'symbolsCovered': len(covered),
         'coveredSymbols': covered,
