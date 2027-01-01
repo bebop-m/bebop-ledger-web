@@ -15,7 +15,7 @@ import { inspectLedger } from '../storage/ledger-inspect.js';
 import { ASKS, STALE_DAYS, buildHistory, daysBetween, positive, settledCny, unsettled } from './history.js';
 import { buildReports } from './reports.js';
 import { buildBusiness } from './business.js';
-import { buildSources, dividendKnown, laggingOn, quotedOn, tradeDays, valuedDay } from './sources.js';
+import { buildSources, dividendKnown, laggingOn, quotedAt, quotedOn, seenDay, tradeDays, tradedDay, valuedDay } from './sources.js';
 import { getDividendChangeReview } from '../diagnostics.js';
 import { yearlyPerShare } from './company.js';
 import { closedCompanies, lateReceipts, pastPayouts } from './dividends.js';
@@ -26,6 +26,7 @@ import { buildLong } from './long.js';
 import { taxHistory } from './tax-then.js';
 import { buildReturns } from './returns.js';
 import { buildContribution } from './contribution.js';
+import { buildChange } from './change.js';
 import { createPriceBook } from './prices.js';
 import { readBenchmark } from './benchmark.js';
 import { yearBook } from './year-book.js';
@@ -262,7 +263,8 @@ function buildMarket({ feed, today, active, days, summary, missingPrevious }) {
   const rate = ({ source, value }) => ({ value: source === 'default' ? null : value, source });
   return {
     loaded: feed.quotes.size > 0, date, time: known ? `${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}` : null,
-    isToday: !days.mixed && (days.on || date) === today, stale: !date || daysBetween(date, today) > STALE_DAYS,
+    // 今天以前取到的文件，里面不会有今天的成交
+    isToday: !days.mixed && !days.vague && (days.on || date) === today && !(date < today && known), stale: !date || daysBetween(date, today) > STALE_DAYS,
     // 行情比今天还晚，不是文件时间错了就是设备日期错了，说不清是哪天的价格
     ahead: Boolean(date) && date > today,
     fromLedger, dailyPnlCny: complete ? roundMoney(summary.totalDailyPnlCny) : null,
@@ -384,29 +386,29 @@ function buildView({ feed, reports, fundamentals, prices: priceFile, benchmark, 
   const lagging = sources.prices.filter((item) => item.state === 'lagging').map((item) => item.symbol);
   const moves = [
     ...flowRecords.map((item) => ({ kind: 'flow', madeAt: item.createdAt, date: item.date, amount: item.signedCny, flowId: item.id, touchedOn: touchedOn(item) })),
-    ...receiptRecords.map((item) => ({ kind: 'dividend', madeAt: item.createdAt, date: item.date, amount: item.amountCny, touchedOn: touchedOn(item) })),
+    ...receiptRecords.map((item) => ({ kind: 'dividend', id: item.id, madeAt: item.createdAt, date: item.date, amount: item.amountCny, touchedOn: touchedOn(item) })),
     // 记账起点以前的买卖不改变现在的持股和现金
     ...trades.records.filter((item) => !isEarly(item)).map((item) => ({ kind: 'trade', id: item.id, madeAt: item.createdAt, date: item.date, amount: settledCny(item, item.cashImpactCny), symbol: item.symbol, shares: item.side === 'sell' ? -item.shares : item.shares, price: item.price * item.fxRate, touchedOn: touchedOn(item) })),
     // 借入、归还：负债和现金一起变
     ...state.loanFlows.map((item) => ({ kind: 'loan', madeAt: item.createdAt, date: item.date, amount: item.amountCny, touchedOn: touchedOn(item) })),
     ...rounds.flatMap((round) => [
-      { kind: 'ipo', madeAt: round.createdAt, date: round.buyDate, amount: settledCny(round, getIpoBuyCashImpactCny(round)), transit: roundMoney(round.shares * round.costPerShare), touchedOn: touchedOn(round), bookedOn: lastOf(round.createdAt) },
-      ...round.sells.map((sell) => ({ kind: 'ipo', madeAt: round.updatedAt, date: sell.date, amount: settledCny(sell, getIpoSellCashImpactCny(sell)), transit: -sell.costCny, touchedOn: touchedOn(round) }))
+      { kind: 'ipo', round: round.id, madeAt: round.createdAt, date: round.buyDate, amount: settledCny(round, getIpoBuyCashImpactCny(round)), transit: roundMoney(round.shares * round.costPerShare), touchedOn: touchedOn(round), bookedOn: lastOf(round.createdAt) },
+      ...round.sells.map((sell) => ({ kind: 'ipo', round: round.id, madeAt: round.updatedAt, date: sell.date, amount: settledCny(sell, getIpoSellCashImpactCny(sell)), transit: -sell.costCny, touchedOn: touchedOn(round) }))
     ]),
     ...optionMoves(state.options, touchedOn)
   ];
   const currencyOf = (symbol) => resolveQuoteCurrency(inferQuote(symbol), symbol);
   // 当天买了又卖光的也要有现价。行情里没有、沿用账本旧价的，不知道是哪天的
-  const nowAt = new Map(Object.entries(state.quotes).filter(([, quote]) => positive(quote.price)).map(([symbol, quote]) => { const fresh = feed.quotes.get(symbol); return [symbol, { price: positive(quote.price), rate: feed.rates[currencyOf(symbol)].value, date: fresh?.price ? quotedOn(fresh.raw, feed.updatedAt) : null }]; }));
+  const nowAt = new Map(Object.entries(state.quotes).filter(([, quote]) => positive(quote.price)).map(([symbol, quote]) => { const fresh = feed.quotes.get(symbol); return [symbol, { price: positive(quote.price), rate: feed.rates[currencyOf(symbol)].value, date: fresh?.price ? quotedOn(fresh.raw, feed.updatedAt) : null, ...(fresh?.price ? { tradedOn: tradedDay(fresh.raw), seenOn: seenDay(fresh.raw, feed.updatedAt), quotedAt: quotedAt(fresh.raw, feed.updatedAt) } : {}) }]; }));
   const pricesOf = (points) => createPriceBook({ file: priceFile, yearly: state.yearlyHoldings, points, today: calendar.today, currencyOf, live: nowAt });
-  const history = buildHistory({
+  const { starts, ...history } = buildHistory({
     originals: Array.isArray(original.dailySnapshots) ? original.dailySnapshots : [], today: calendar.today,
     live: {
       netCny: totals.netCny, missing: pricesComplete ? '' : 'price', stockCny: totals.stockCny, cashCny: totals.cashCny, liabilityCny: totals.liabilityCny, cashModel: cashKnown, transitCny: totals.inTransitCny, optionCny,
       rates: { HKD: quotes.rates.HKD.value, USD: quotes.rates.USD.value }, holdings: active.map(({ symbol, shares }) => ({ symbol, shares }))
     },
     flows: cashFlows, receipts, manual: manualOf(years, calendar.today),
-    calibrations: calibrationsOf(original), loans: state.loanFlows.map((item) => ({ amount: item.amountCny, bookedOn: touchedOn(item), firstOn: lastOf(item.createdAt) })), rounds: ipoHistory(rounds), currencyOf, pricesFor: (points) => pricesOf(points).cnyAt,
+    calibrations: calibrationsOf(original), loans: state.loanFlows.map((item) => ({ amount: item.amountCny, bookedOn: touchedOn(item), firstOn: lastOf(item.createdAt) })), rounds: ipoHistory(rounds), currencyOf, pricesFor: (points) => pricesOf(points).cnyAt, bookFor: pricesOf,
     moves, options: state.options, bookedOn: (item) => lastOf(item.createdAt),
     // 股票的价格、汇率或股数本身说不准时，算出来的变化也不能当成收益。
     // 只看持股实际用了哪里的价格和汇率：行情文件的时间再新，里面没有这只，用的仍是旧的
@@ -442,6 +444,10 @@ function buildView({ feed, reports, fundamentals, prices: priceFile, benchmark, 
     row.unsettled = [row.sources.gain, row.sources.rate].includes('values') && ((row.current && !inventory.valid) || unsettled(evidence, row.from, row.to));
     const realized = roundMoney(ipoYear(rounds, row.year));
     row.sourcesOfGain = buildContribution(row, { trades: tradeRows, receipts, holdings, prices, currencyOf, openingDate: state.positionOpeningDate, ipoPnlCny: realized, options: state.options, optionRate: (currency, date) => prices.rateOn(currency, date) ?? safeNumber(state.rates[currency], 0), fundamentals, today: calendar.today });
+    /* 年末按成交日补过收盘的，这一年从哪里起、到哪里止都写明；分不清的算暂估 */
+    const [opening, closing] = [row.year - 1, row.year].map((year) => history.points.findLast((point) => !point.live && point.date.startsWith(`${year}-`))?.closing);
+    const edges = { ...(opening && row.sources.start === 'snapshot' ? { opening } : {}), ...(closing && row.sources.end === 'snapshot' ? { closing } : {}) };
+    if (Object.keys(edges).length) { row.edges = edges; if (Object.values(edges).some((item) => item.open || item.undated || item.missed) && [row.sources.gain, row.sources.rate].includes('values')) row.unsettled = true; }
     Object.assign(row, yearBook(row, { holdings, points: history.points, yearly: state.yearlyHoldings, stated: Array.isArray(original.yearlyHoldings) ? original.yearlyHoldings : [], prices, currencyOf, asOf: returns.asOf }));
   });
 
@@ -501,6 +507,9 @@ function buildView({ feed, reports, fundamentals, prices: priceFile, benchmark, 
   /* 某一个月的收益从哪里来，看复盘时才算。和全年用同一个算法；一个月分不出盈利和估值，只列股价 */
   const [{ options: optionsNow, rates: ratesNow, positionOpeningDate: openedOn }, soldIn] = [state, (from, to) => roundMoney(rounds.flatMap((round) => round.sells).filter((sell) => sell.date > from && sell.date <= to).reduce((total, sell) => total + sell.realizedPnlCny, 0))];
   gainsIn.set(view, (year, period) => buildContribution({ ...period, year, live: false, sources: { dividend: 'records' } }, { trades: tradeRows, receipts, holdings, prices, currencyOf, openingDate: openedOn, ipoPnlCny: soldIn(period.from, period.to), options: optionsNow, optionRate: (currency, date) => prices.rateOn(currency, date) ?? safeNumber(ratesNow[currency], 0), today: calendar.today }));
+  /* 一段时间的变化从哪里来（K2a），点开才算。起点用那一段实际用的那份快照，和页面上的期初是同一个数 */
+  const made = new Map(); const ratesAt = quotes.rates;
+  changeIn.set(view, (index) => { if (!made.has(index)) made.set(index, buildChange({ range: history.ranges[index], start: starts[index], view, moves, prices, currencyOf, options: optionsNow, rates: ratesNow, rateInfo: ratesAt, quoted: nowAt, calibrations: calibrationsOf(original) })); return made.get(index); });
   /* 长期复盘（J6）也是看的时候才算，视图里不多字段。用到的几样先拿在手里，以后内存里换了别的账也不受影响 */
   const kept = { quotes: state.quotes, dividendLedger: state.dividendLedger, ignored: new Set([...state.dividendLedgerIgnored].map(canonicalDividendSourceId)) };
   const links = feed.notices?.links || new Map(); const keyOf = (item) => canonicalDividendSourceId(item.sourceId);
@@ -528,6 +537,8 @@ function buildView({ feed, reports, fundamentals, prices: priceFile, benchmark, 
 }
 const longIn = new WeakMap();
 export const longReview = (view) => longIn.get(view)?.() || null;
+const changeIn = new WeakMap();
+export const changeOf = (view, index) => changeIn.get(view)?.(index) || null;
 const gainsIn = new WeakMap();
 export const monthGains = (view, year, period) => gainsIn.get(view)?.(year, period) || null;
 

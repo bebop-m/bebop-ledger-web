@@ -48,8 +48,10 @@ function quotes(context) {
   const shown = ui.quotes ? list : list.slice(0, FEW);
   const rate = (label, { value, source }) => row({ lead: symbolIcon('cash'), title: label, note: source === 'default' ? '没有取到，按默认汇率估算' : source === 'ledger' ? '账本上次保存' : sources.ratesOn ? `${datedLabel(sources.ratesOn, today)}更新` : '', value: f.rate(value) });
   const currencies = new Set(own.map((item) => item.currency));
-  return block('行情与汇率', html`${row({ lead: symbolIcon('line'), title: '股票报价', note: sources.days.on && !sources.days.mixed ? `${own.length} 只 · 最近成交 ${datedLabel(sources.days.on, today)}` : `${own.length} 只`, value: market.loaded && market.date ? datedLabel(market.date, today) : '没有取到', valueNote: market.loaded && market.date ? `${market.time} 更新` : '' })}
-    ${sources.days.mixed ? row({ lead: symbolIcon('hist'), title: '最近交易日', note: sources.days.markets.map(({ currency, dates }) => `${MARKET[currency]} ${dates.map((date) => datedLabel(date, today)).join('、')}`).join(' · ') }) : ''}
+  // 各市场不是同一天，或者有没写成交日的，按市场分开写
+  const split = sources.days.mixed || sources.days.markets.some((item) => item.vague);
+  return block('行情与汇率', html`${row({ lead: symbolIcon('line'), title: '股票报价', note: sources.days.on && !split ? `${own.length} 只 · 最近成交 ${datedLabel(sources.days.on, today)}` : `${own.length} 只`, value: market.loaded && market.date ? datedLabel(market.date, today) : '没有取到', valueNote: market.loaded && market.date ? `${market.time} 更新` : '' })}
+    ${split ? row({ lead: symbolIcon('hist'), title: '最近交易日', note: sources.days.markets.map(({ currency, dates, vague }) => `${MARKET[currency]} ${[...dates.map((date) => datedLabel(date, today)), ...(vague ? [dates.length ? '部分日期不明' : '日期不明'] : [])].join('、')}`).join(' · ') }) : ''}
     ${shown.map(line)}${list.length > shown.length ? row({ action: 'toggle:quotes', lead: symbolIcon('down'), title: `其余 ${list.length - shown.length} 只` }) : ''}
     ${currencies.has('HKD') ? rate('港元兑人民币', market.rates.HKD) : ''}${currencies.has('USD') ? rate('美元兑人民币', market.rates.USD) : ''}`);
 }

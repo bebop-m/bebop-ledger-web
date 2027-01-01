@@ -15,6 +15,8 @@ import { longInfo, longSample } from './long.js';
 import { observation } from './observe.js';
 import { security } from './forms.js';
 import { round } from './fund.js';
+import { changeOf } from '../selectors/read-model.js';
+import { changeCauses, changeSummary, connectCauses } from './change.js';
 import { payoutId } from '../commands/receipt.js';
 import { option, optionLeg, optionNew } from './options.js';
 import { receipt, receipts } from './receipt.js';
@@ -22,7 +24,7 @@ import { calibration, debt, ipoLeg, recordFilter, trail, trailRow } from './reco
 import { flow, revision } from './revisions.js';
 import { proof } from './share.js';
 import { BUCKET_NAMES } from './dividends.js';
-import { CURRENCY, code, held, isMarket, marketNote, names, sortReasons } from './shared.js';
+import { CURRENCY, RANGES, code, held, isMarket, marketNote, names, ownNote, ownWord, sortReasons } from './shared.js';
 
 /* 估值页里换公司，仍留在估值页，只列有经营数据的 */
 function picker({ view, nameOf, route }) {
@@ -107,6 +109,8 @@ const legs = ({ amountCny, transitCny, shares }, { f, nameOf }) => [
   shares.length || transitCny ? '' : transitCny === 0 ? '打新在途没有差额' : '持股没有差额'
 ].filter(Boolean).map((item, index) => html`${index ? '，' : ''}${item}`);
 
+/* 年末外币持股用的是哪个汇率 */
+const rateNote = (items, f) => { const all = new Map(items.filter((item) => item.currency !== 'CNY').map((item) => [item.currency, item.rate])); return all.size ? html`用的是那天快照的汇率，${[...all].map(([currency, rate], index) => html`${index ? '，' : ''}${CURRENCY[currency]} ${f.rate(rate)}`)}。` : ''; };
 /* 不能下结论的原因，逐条写给人看。金额仍走统一出口，隐藏时不露 */
 function reasonText(reason, context, counts = false) {
   const { f, nameOf, view } = context;
@@ -124,6 +128,9 @@ function reasonText(reason, context, counts = false) {
     'liability-changed': () => html`${on(reason.date)}的负债从 ${f.cash(reason.fromCny)} 改为 ${f.cash(reason.toCny)}，${counts ? '这部分也算进了变化里' : '不算收益'}。`,
     'liability-unproven': () => '起点那天没有记下负债，不能确认期间是否改过。',
     'late-filled': () => html`${on(reason.since)}${reason.date === reason.since ? '' : html`到${on(reason.date)}`}的快照少了后来才同步过来的 ${reason.count} 笔，已经按记录补上。`,
+    'year-closed': () => html`${on(reason.date)}的收盘后来才收到，已按成交日算进 ${reason.date.slice(0, 4)} 年，${reason.amountCny ? html`相差 ${f.cash(reason.amountCny, { plus: true })}，不是今年新涨的` : '各公司有涨有跌，合计没有变'}。${rateNote(reason.items, f)}快照原来记的是 ${f.cash(reason.recordedCny, { digits: 2 })}，两年合计不变。`,
+    'year-open': () => `${names(reason.symbols, nameOf)}${on(reason.date)}的收盘后来才收到，但说不清那天的快照按什么价算的，暂时留在这段时间里，里面有一部分是上一年的。`,
+    'year-undated': () => `${names(reason.symbols, nameOf)}的行情没有写成交日，分不清是不是上一年最后几天的涨跌，暂按收到那天估算。`,
     'transit-added': () => html`起点那天的快照没有计入打新在途 ${f.cash(reason.amountCny)}，期初已按打新记录补上。`,
     'net-mismatch': () => html`起点那天的净资产比各项合计相差 ${f.cash(reason.amountCny, { plus: true })}，找不到来源。`,
     'net-unproven': () => (reason.transitCny ? html`起点那天有打新在途 ${f.cash(reason.transitCny)}，但记录不全，不能确认净资产是否已经包含它。` : '起点那天没有记下股票市值，不能核对净资产由什么组成。'),
@@ -153,11 +160,14 @@ function change(context) {
   const market = rest.some((reason) => isMarket(reason.code)) ? marketNote(context) : '';
   const notes = [...(market ? [market] : []), ...rest.filter((reason) => !isMarket(reason.code)).map((reason) => reasonText(reason, context, asks.length > 0))];
   const mark = (name, yes) => (yes ? `${name}（估算）` : name);
-  const title = asks.length && !none ? '扣除净入金后的变化' : '账面收益';
+  const title = `${ownWord(context)}${asks.length && !none ? '扣除净入金后的变化' : '账面收益'}`;
+  const found = changeOf(view, range);
   return {
     title: '区间变化',
-    body: html`${item.start ? kv(`期初 · ${on(item.start.date)}`, f.cash(item.start.netCny, { digits: 2 })) : ''}${kv(`期末 · ${on(item.end.date)}`, f.cash(item.end.netCny, { digits: 2 }))}
+    tall: Boolean(found), connect: connectCauses,
+    body: html`${ownNote(context)}<p class="cap spanName">${RANGES[range]}</p>${changeSummary(found, context)}${item.start ? kv(`期初 · ${on(item.start.date)}`, f.cash(item.start.netCny, { digits: 2 })) : ''}${kv(`期末 · ${on(item.end.date)}`, f.cash(item.end.netCny, { digits: 2 }))}
       ${item.start ? html`${kv(mark('净资产变化', netRough && item.netChangeCny !== null), f.cash(item.netChangeCny, plus))}${kv('净入金', f.cash(item.netInflowCny, plus))}${kv(mark(title, returnRough && !none), f.cash(item.returnCny, plus), sure ? f.tone(item.returnCny) : '')}` : ''}
+      ${changeCauses(found, context)}
       ${item.start && !item.exactStart ? hint(`${on(item.boundary)}没有可比的记录，从之后最早的一次算起。`) : ''}
       ${asks.length ? html`<div class="hint warn"><strong>请核对</strong>${asks.map((reason) => html`<p>${reasonText(reason, context)}</p>`)}</div>${row({ action: `records:${item.start ? `since=${item.start.date}` : 'from=change'}`, lead: symbolIcon('receipt'), title: '查看这段时间的流水' })}` : ''}
       ${notes.length ? html`<div class="hint"><strong>说明</strong>${notes.map((note) => html`<p>${note}</p>`)}</div>` : ''}
@@ -178,6 +188,7 @@ function point({ view, f, nameOf, params }) {
     mismatch: () => html`净资产与各项合计相差 ${f.cash(item.restCny, { plus: true })}，找不到来源。`,
     unknown: () => (transitCny ? '当天的记录不全，不能确认净资产是否已经包含打新在途。' : '')
   }[item.makeup]?.();
+  const closed = item.closing?.items && !item.closing.quiet ? html`这天的收盘后来才收到，这里已按成交日补上，${item.closing.deltaCny ? html`相差 ${f.cash(item.closing.deltaCny, { plus: true })}` : '各公司有涨有跌，合计没有变'}。${rateNote(item.closing.items, f)}快照原来记的是 ${f.cash(item.recordedNetCny, { digits: 2 })}。` : '';
   const late = item.late ? html`${item.late.synced ? html`${item.late.count} 笔记录是后来才同步过来的，当天的快照里没有` : html`当天的快照里没有后来记下的 ${item.late.count} 笔`}，这里已经按记录补上。${Math.abs(item.recordedNetCny - item.netCny) < 0.005 ? '' : html`快照原来记的是 ${f.cash(item.recordedNetCny, { digits: 2 })}。`}${item.late.estimated ? '那天没有这只股票的价格，市值是估计的。' : ''}` : '';
   return {
     title: datedLabel(item.date, view.today), tall: item.holdings.length > 4,
@@ -186,7 +197,7 @@ function point({ view, f, nameOf, params }) {
     timing: html`当天有打新缴款或卖出，分不清这份快照写在前还是后，走势里不画这一天。快照记的是 ${f.cash(item.recordedNetCny, { digits: 2 })}。`
   }[item.missing], 'plain') : ''}
       ${kv(item.cashModel || netCny === null ? '净资产' : '净资产 · 未含现金', f.cash(netCny, { digits: 2 }))}${kv('股票市值', f.cash(stockCny, { digits: 2 }))}${kv('现金', cashCny === null ? '没有记录' : f.cash(cashCny, { digits: 2 }))}${transitCny ? kv('打新在途', f.cash(transitCny, { digits: 2 })) : ''}${kv('负债', liabilityCny === null ? '没有记录' : f.cash(liabilityCny ? -liabilityCny : 0, { digits: 2 }))}${item.optionCny ? kv('期权负债', f.cash(-item.optionCny, { digits: 2 })) : ''}
-      ${late ? hint(late, 'plain') : makeup ? hint(makeup, item.makeup === 'added' ? 'plain' : 'warn') : ''}
+      ${closed ? hint(closed, 'plain') : ''}${late ? hint(late, 'plain') : makeup ? hint(makeup, item.makeup === 'added' ? 'plain' : 'warn') : ''}
       ${kv('港元兑人民币', item.rates.HKD === null ? '没有记录' : f.rate(item.rates.HKD))}${kv('美元兑人民币', item.rates.USD === null ? '没有记录' : f.rate(item.rates.USD))}
       <h2 class="sheetTitle">持股<span class="cap">${item.holdings.length ? `${item.holdings.length} 只` : ''}</span></h2>
       ${item.holdings.map((holding) => row({ lead: mark(holding.symbol, nameOf(holding.symbol)), title: nameOf(holding.symbol), note: code(holding.symbol), value: html`${f.shares(holding.shares)} 股` }))}

@@ -3,6 +3,7 @@
 
 import { sanitizeDailySnapshotEntry } from '../utils.js';
 import { optionsOwed, unseenOwed } from './options.js';
+import { closeYears } from './year-close.js';
 
 /* 相邻两次记录隔得比这久，曲线就断开。平时的周末与春节、国庆长假都在这个范围内 */
 export const MAX_GAP_DAYS = 10;
@@ -21,7 +22,7 @@ const MAX_READINGS = 32;
 /* 不能完全确定的原因分两种。这三种只有使用者知道答案，才请他核对；其余的由程序估算并写明，不当成待办 */
 export const ASKS = new Set(['cash-unexplained', 'shares-unexplained', 'oversold']);
 /* 只作说明、不影响结论的几条 */
-export const NOTES = new Set(['skipped-without-cash', 'transit-added', 'late-filled']);
+export const NOTES = new Set(['skipped-without-cash', 'transit-added', 'late-filled', 'year-closed']);
 
 /* 这一笔当时实际动了多少现金。成交单按整笔结算，用单价、股数和汇率再乘一遍会差一分，逐笔累起来就对不上那天的余额。
    只认同一个方向、正好差一分的；校准时已经在余额里的（记着 0）和差得更多的，仍按这一笔自己的数算 */
@@ -398,6 +399,7 @@ export function buildRange(id, { points, opened = new Map(), today, flows, moves
   if (start.makeup === 'added') reasons.push({ code: 'transit-added', amountCny: start.transitCny });
   const filled = within.filter((point) => point.late?.synced && point.date >= start.date);
   if (filled.length) reasons.push({ code: 'late-filled', since: filled[0].date, date: filled.at(-1).date, count: Math.max(...filled.map((point) => point.late.count)) });
+  if (start.closing?.items && !start.closing.quiet) reasons.push({ code: 'year-closed', date: start.date, amountCny: start.closing.deltaCny, recordedCny: start.closing.beforeCny, items: start.closing.items });
   const during = (item) => item.date > start.date && item.date <= end.date;
   const catchUp = new Set(start.unposted.map((item) => item.flowId).filter(Boolean));
   base.flows = flows.filter((item) => during(item) || catchUp.has(item.id));
@@ -429,6 +431,8 @@ export function buildRange(id, { points, opened = new Map(), today, flows, moves
   if (!open.length || Math.abs(shifted - sum(open.filter((item) => item.firstOn >= start.date), (item) => item.amount)) > CENT) doubts.push(...shifts);
   if (start.liabilityCny === null) doubts.push({ code: 'liability-unproven' });
   doubts.push(...shares.doubts, ...checkStart(start, currencyOf));
+  if (start.closing?.open) doubts.push({ code: 'year-open', date: start.date, symbols: start.closing.symbols });
+  if (start.closing?.undated) doubts.push({ code: 'year-undated', date: start.date, symbols: start.closing.undated });
   quality.forEach((item) => doubts.push(item));
   reasons.push(...doubts);
   base.confirmed = doubts.length === 0;
@@ -442,13 +446,20 @@ export function buildRange(id, { points, opened = new Map(), today, flows, moves
 /* moves 是每一笔记录的各项影响：amount 现金，symbol 与 shares 持股，transit 打新在途。同一笔放在一起，不拆开。
    touchedOn 是最后一次改动这条记录的日子；bookedOn 是第一次记下的日子，知道时才有；flowId 对应出入金记录。
    calibrations 是在 V3 里校准现金的日子和差额 */
-export function buildHistory({ originals, today, live, rounds = [], options = [], bookedOn, currencyOf = () => 'CNY', pricesFor = null, ...rest }) {
+export function buildHistory({ originals, today, live, rounds = [], options = [], bookedOn, currencyOf = () => 'CNY', pricesFor = null, bookFor = null, ...rest }) {
   const all = [...rest.moves, ...(rest.calibrations || [])];
   const found = buildPoints({ originals, today, live, rounds, options, bookedOn, moves: all });
   const told = found.map(({ whole, ...point }) => point);
-  const points = pricesFor ? fillLate(found, all, pricesFor(told)) : told;
+  const filled = pricesFor ? fillLate(found, all, pricesFor(told)) : told;
+  // 年末按成交日补上最后的收盘，补正过的和没补正的两份用同一套价格
+  const close = (list) => { const book = bookFor?.(list); return book ? closeYears(list, { ...book, currencyOf }) : list; };
+  const points = close(filled);
+  const asked = filled === told ? points : close(told);
   // 过后才补记的，核对时仍看当时存下的快照；只是同步晚了的，用补正以后的
-  const checked = points.map((point, index) => (point.late && !point.late.synced ? told[index] : point));
+  const checked = points.map((point, index) => (point.late && !point.late.synced ? asked[index] : point));
   const opened = new Map(points.filter((point) => point.late).map((point) => [point.date, point.netCny]));
-  return { points, ranges: RANGE_IDS.map((id) => buildRange(id, { points: checked, opened, today, currencyOf, ...rest })) };
+  const ranges = RANGE_IDS.map((id) => buildRange(id, { points: checked, opened, today, currencyOf, ...rest }));
+  /* 各段期初实际用的是哪一份，归因从它起算，才和区间的数对得上 */
+  const starts = ranges.map(({ start }) => { if (!start) return null; const [own, used] = [checked, points].map((list) => list.find((point) => point.date === start.date)); return own.netCny === start.netCny ? own : used; });
+  return { points, ranges, starts };
 }

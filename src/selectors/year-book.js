@@ -18,7 +18,16 @@ export function yearBook(row, { holdings, points, yearly, stated = [], prices, c
     const items = list.filter((item) => item.shares > 0).sort((left, right) => (right.valueCny ?? -1) - (left.valueCny ?? -1));
     return items.length ? { date, items, stockCny: stockCny ?? total(items) } : null;
   };
-  const answer = (book, emptied = '') => ({ book, emptied: book ? '' : emptied });
+  /* 年末按成交日补过收盘的（year-close.js），持仓和占比也用同一个价，合计和那天的净资产对得上 */
+  const settle = (book) => {
+    const point = book && points.find((item) => item.date === book.date && item.closing?.items);
+    if (!point) return book;
+    const closes = new Map(point.closing.items.map((item) => [item.symbol, item]));
+    const items = book.items.map((item) => { const close = closes.get(item.symbol); return close ? { ...item, price: close.price, currency: close.currency, valueCny: roundMoney(close.price * close.rate * item.shares) } : item; });
+    return { ...book, items: items.sort((left, right) => (right.valueCny ?? -1) - (left.valueCny ?? -1)), stockCny: point.stockCny };
+  };
+  const answer = (found, emptied = '') => { const book = row.current ? found : settle(found); return wrap(book, emptied); };
+  const wrap = (book, emptied) => ({ book, emptied: book ? '' : emptied });
   if (row.current) return answer(make(asOf, holdings.map((item) => ({ symbol: item.symbol, shares: item.shares, bucket: item.bucket, price: item.price, currency: item.currency, valueCny: item.marketValueCny }))), asOf);
 
   const near = (date) => Boolean(date) && date.startsWith(String(row.year)) && date <= end && daysBetween(date, end) <= MAX_GAP_DAYS;

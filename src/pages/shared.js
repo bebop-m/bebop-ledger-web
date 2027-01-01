@@ -77,9 +77,10 @@ export const isMarket = (code) => /^(quotes-|fx-(saved|default)|price-missing)/.
 /* 估算的数字前面加个“约” */
 export const rough = (value, yes) => (yes ? html`<small class="rough">约</small>${value}` : value);
 
-/* 涨跌属于哪一天，以成交日为准；旧文件没有成交日，按文件日期。不是今天的就写那一天，不叫今日。
+/* 涨跌属于哪一天，以成交日为准；没写成交日的，只说最近交易日，写明日期不明，不拿刷新文件的那天顶上。不是今天的就写那一天，不叫今日。
    各市场不是同一天的，合计照给，标题写明是各自最近的交易日，日期在数据详情里 */
 export function dailyTitle({ market, sources: { days }, today }) {
+  if (days.vague && market.date && !market.ahead) return '最近交易日涨跌 · 日期不明';
   if (days.mixed) return days.markets.length > 1 ? '各市场最近交易日涨跌' : '最近交易日涨跌';
   const date = days.on || market.date;
   return market.isToday ? '今日股票涨跌' : date && !market.ahead ? `${datedLabel(date, today)}股票涨跌` : '股票涨跌';

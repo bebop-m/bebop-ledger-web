@@ -23,6 +23,14 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /* 这一只的报价是哪天的：写明了成交日就用成交日，没写的用取到的那天。周末没有开市，取到的仍是周五的 */
 export const quotedOn = (raw, updatedAt) => (DATE.test(raw?.tradedOn || '') ? raw.tradedOn : weekdayOf(localDate(raw?.priceUpdatedAt || updatedAt)));
 
+/* 只认写明的成交日，没写的给空 */
+export const tradedDay = (raw) => (DATE.test(raw?.tradedOn || '') ? raw.tradedOn : '');
+/* 这一只是哪天取到的 */
+export const seenDay = (raw, updatedAt) => localDate(raw?.priceUpdatedAt || updatedAt) || '';
+
+/* 这一只自己的报价时刻，毫秒。没写的、比整份行情还晚的不认，也不拿整份行情的时间顶上 */
+export const quotedAt = (raw, updatedAt) => { const own = Date.parse(raw?.priceUpdatedAt || ''); return own <= Date.parse(updatedAt) ? own : null; };
+
 /* 现在的净资产是按哪天的价格和汇率算的，历年收益算到这一天。只看持有的那几只：
    又取了一次、价格和汇率都没变，日子不动；真有新报价才往后。
    外币持仓还看汇率：和报价那天以后留下的记录相比变过，算到变的那天；没变就从最早那次算起。
@@ -43,16 +51,17 @@ export function valuedDay({ active, feed, points }) {
 
 /* 涨跌合计里各是哪天成交的。A 股开市、港股休市时，两边的“最近一天”不是同一天，加在一起不能叫今日。
    只看算进合计的；停牌等没有涨跌的旧成交不改变合计，也不算。一只都算不出时才看全部持仓。
-   旧文件没有成交日，返回 on: null，由页面按文件日期写。 */
+   没写成交日的标上 vague，由页面写明日期不明：抓取的时间只说明哪天更新，不当成交日。markets 按市场列，写明的和不明的分开。 */
 export function tradeDays({ active, feed }) {
-  const all = active.map((item) => { const raw = feed.quotes.get(item.symbol)?.raw; return { ...item, dated: DATE.test(raw?.tradedOn || ''), date: DATE.test(raw?.tradedOn || '') ? raw.tradedOn : localDate(raw?.priceUpdatedAt || feed.updatedAt) }; });
+  const all = active.map((item) => { const raw = feed.quotes.get(item.symbol)?.raw; return { ...item, dated: DATE.test(raw?.tradedOn || ''), priced: Boolean(feed.quotes.get(item.symbol)?.price), date: tradedDay(raw) }; });
   const counted = all.filter((item) => item.dailyPnlCny !== null);
   const used = counted.length ? counted : all.filter((item) => item.dated);
-  if (!used.some((item) => item.dated)) return { on: null, mixed: false, markets: [] };
-  const on = used.map((item) => item.date).filter(Boolean).sort().at(-1);
+  // 这次取到了报价、却没写成交日的：文件是哪天刷新的说明不了哪天成交，不能叫今日，也不写成那一天
+  const vague = (used.length ? used : all).some((item) => !item.dated && item.priced) ? { vague: true } : {};
+  const on = used.map((item) => item.date).filter(Boolean).sort().at(-1) || null;
   const moved = used.filter((item) => item.date && (item.date === on || item.dailyPnlCny));
-  const markets = ['CNY', 'HKD', 'USD'].map((currency) => ({ currency, dates: [...new Set(moved.filter((item) => item.currency === currency).map((item) => item.date))].sort().reverse() })).filter((item) => item.dates.length);
-  return { on, mixed: counted.length > 0 && moved.some((item) => item.date !== on), markets };
+  const markets = ['CNY', 'HKD', 'USD'].map((currency) => ({ currency, dates: [...new Set(moved.filter((item) => item.currency === currency).map((item) => item.date))].sort().reverse(), ...(all.some((item) => item.currency === currency && item.priced && !item.dated) ? { vague: true } : {}) })).filter((item) => item.dates.length || item.vague);
+  return { on, mixed: counted.length > 0 && moved.some((item) => item.date !== on), markets, ...vague };
 }
 
 /* 没了结合约的标的，不管持不持有，各是哪天的报价。推演接货以后的占比要用它。state 空着就是这次取到的 */

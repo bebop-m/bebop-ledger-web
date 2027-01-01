@@ -186,8 +186,9 @@ function book(item, context) {
   const parts = ['core', 'income'].map((bucket) => own.items.filter((one) => one.bucket === bucket).reduce((total, one) => total + (one.valueCny ?? 0), 0));
   const share = (value) => f.percent(whole > 0 ? value / whole : null, { digits: 1 });
   const grouped = whole > 0 && own.items.every((one) => one.bucket);
+  const unsure = new Set([...(item.edges?.closing?.undated || []), ...(item.edges?.closing?.open ? item.edges.closing.symbols : [])]);
   return html`${hero(`股票市值 · ${datedLabel(own.date, view.today)}`, f.hero(own.stockCny))}${grouped ? inset(html`${strip(parts, f)}${legend([['核心仓', share(parts[0])], ['打工仓', share(parts[1])]])}`, 'assetStrip') : ''}
-    ${block('持仓快照', own.items.map((one) => row({ action: `company:${one.symbol}`, lead: mark(one.symbol, nameOf(one.symbol)), title: nameOf(one.symbol), note: html`${f.shares(one.shares)} 股${one.price ? html` · ${f.plain(one.price, { min: 2, max: 3 })} ${CURRENCY[one.currency] || one.currency}` : ''}`, value: known(one.valueCny) ? f.cash(one.valueCny, { digits: 0 }) : '', valueNote: whole > 0 ? share(one.valueCny) : '' })), item.current ? { side: '持仓表', action: 'go:holdings' } : { side: `${own.items.length} 只` })}`;
+    ${block('持仓快照', own.items.map((one) => row({ action: `company:${one.symbol}`, lead: mark(one.symbol, nameOf(one.symbol)), title: nameOf(one.symbol), note: html`${f.shares(one.shares)} 股${one.price ? html` · ${f.plain(one.price, { min: 2, max: 3 })} ${CURRENCY[one.currency] || one.currency}` : ''}${unsure.has(one.symbol) ? ' · 年末收盘待核实' : ''}`, value: known(one.valueCny) ? f.cash(one.valueCny, { digits: 0 }) : '', valueNote: whole > 0 ? share(one.valueCny) : '' })), item.current ? { side: '持仓表', action: 'go:holdings' } : { side: `${own.items.length} 只` })}`;
 }
 export const yearOf = ({ view, params }) => view.returns.years.find((item) => String(item.year) === String(params?.year)) || view.returns.years[0] || null;
 export function annual(context) {
@@ -206,6 +207,15 @@ const FROM = {
   start: { manual: '手填的年末数', snapshot: '当天的资产快照', derived: '由收益推算', archive: '旧版归档', current: '' },
   end: { manual: '手填', snapshot: '当天的资产快照', current: '按最新行情', derived: '由快照与全年收益推算', archive: '旧版归档' }
 };
+/* 年底最后一个收盘是过了年才收到的，归在哪一年、用什么汇率 */
+function edgeNote({ edges, year }, { f, nameOf }) {
+  if (!edges) return '';
+  const say = (edge, of) => {
+    const rates = [...new Map((edge.items || []).filter((one) => one.currency !== 'CNY').map((one) => [one.currency, one.rate]))];
+    return html`${edge.items && !edge.quiet ? hint(html`${of} 年末的收盘过了年才收到，已按成交日算进 ${of} 年，${edge.deltaCny ? html`相差 ${f.cash(edge.deltaCny, PLUS)}` : '各公司有涨有跌，合计没有变'}${rates.map(([currency, rate]) => html`，${CURRENCY[currency]}按年末的 ${f.rate(rate)}`)}。快照原来记的是 ${f.cash(edge.beforeCny)}，两年合计不变。`, 'plain') : ''}${edge.open || edge.undated ? hint(`${[...new Set([...(edge.symbols || []), ...(edge.undated || [])])].map(nameOf).join('、')}年底前后的报价说不清是哪天成交的，${of} 年和 ${of + 1} 年之间暂按收到那天估算。`, 'plain') : ''}${edge.missed ? hint(`${of} 年 12 月 31 日没有留下快照，${edge.missed.map(nameOf).join('、')}年底最后的涨跌暂时算在 ${of + 1} 年。`, 'plain') : ''}`;
+  };
+  return html`${edges.opening ? say(edges.opening, year - 1) : ''}${edges.closing ? say(edges.closing, year) : ''}`;
+}
 const INDEX_NOTE = (view) => (view.benchmark ? html`<h2 class="sheetTitle">标普 500</h2>${kv('指数', '总回报，含股息再投资')}${kv('折算', '每天的美元兑人民币')}${kv('数据到', datedLabel(view.benchmark.to, view.today))}${hint('双方从同一天比到同一天，休市取前一个收盘。指数没有扣除个人买基金的费用和税，也没有做汇率对冲。', 'plain')}` : '');
 export function yearInfo(context) {
   const { view, f, params, compare } = context;
@@ -229,5 +239,5 @@ export function yearInfo(context) {
       ${line(item.partial.from ? '期初净资产' : '年初净资产', item.startNetCny, from('start'))}${line('净入金', item.netInflowCny, from('inflow'))}${line('收益', item.gainCny, from('gain'))}${line('不算收益的变动', gap, item.sources.gain === 'values' ? '校准现金、更正负债或期初股数' : '几项手填数字之间的差额')}${line(item.current ? '当前净资产' : '年末净资产', item.endNetCny, from('end'))}
       ${line('收益率', known(item.rate) ? f.percent(item.rate, PLUS) : null, item.sources.rate === 'gain' && item.sources.gain !== 'manual' ? '收益除以本金' : from('rate'))}${line('实收股息', item.dividendCny, from('dividend'))}${line('净资产推算的收益', beside, '仅供对照，以手填为准')}
       ${hint(html`${item.sources.rate === 'values' ? '每次有净资产记录就算一段，再把各段乘起来，所以存进取出多少都不影响收益率。只有当天收盘的数，就当作在收盘时存取。' : item.sources.rate === 'gain' ? '收益除以年初净资产；逐笔记了日期的入金，按占用的天数折算进本金。' : ''}${item.rough.map(([since, until]) => `${startLabel(since, view.today)}到 ${dayLabel(until)}没有每天的记录，合成一段算。`)}股息、费用、汇率和打新都已含在收益里。`, 'plain')}
-      ${known(item.gainCny) && item.sourcesOfGain.items.some((one) => one.key === 'price') ? hint('公司贡献等于这段时间的股价涨跌、汇率影响加股息，减去买卖费用。', 'plain') : ''}${compare ? INDEX_NOTE(view) : ''}`, foot: item.current ? primary('查看每日净资产', 'go:track') : context.ledger ? primary(yearlyRow(context.ledger.snapshot, item.year) ? '更正手填数据' : '补录手填数据', `form:open:yearly:${item.year}`) : '' };
+      ${edgeNote(item, context)}${known(item.gainCny) && item.sourcesOfGain.items.some((one) => one.key === 'price') ? hint('公司贡献等于这段时间的股价涨跌、汇率影响加股息，减去买卖费用。', 'plain') : ''}${compare ? INDEX_NOTE(view) : ''}`, foot: item.current ? primary('查看每日净资产', 'go:track') : context.ledger ? primary(yearlyRow(context.ledger.snapshot, item.year) ? '更正手填数据' : '补录手填数据', `form:open:yearly:${item.year}`) : '' };
 }

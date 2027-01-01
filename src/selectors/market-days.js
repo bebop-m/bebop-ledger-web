@@ -31,4 +31,7 @@ function closedIn(year) {
   }
   return years.get(year);
 }
+/* 各市场那天的收盘价什么时候起算准，毫秒。收盘竞价和行情延迟都留了余地，美股按冬令时算，夏天只会晚认一小时。
+   不知道是哪个市场的，按最晚的算。scripts 里存价格文件的用同一组时刻 */
+export const closedBy = (currency, date) => Date.parse(`${date}T${{ CNY: '07:30', HKD: '08:30' }[currency] || '21:30'}:00Z`);
 export const isTradingDay = (date) => weekday(date) % 6 !== 0 && !closedIn(Number(date.slice(0, 4))).has(date);

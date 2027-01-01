@@ -88,7 +88,7 @@ export function allocation(context) {
       ${row({ action: 'go:ipo', lead: symbolIcon('clock'), title: '打新在途', note: rounds ? `${rounds} 轮 · 按剩余成本` : '没有在途', value: f.cash(totals.inTransitCny) })}
       ${row({ action: 'form:open:cash:liability', lead: symbolIcon('wallet'), title: '负债', note: totals.liabilityCny ? '从总资产中减去' : '没有负债', value: f.cash(totals.liabilityCny ? -totals.liabilityCny : 0) })}
       ${view.options.some((item) => item.status !== 'closed') ? row({ action: 'options', lead: symbolIcon('receipt'), title: '期权负债', note: `${view.options.filter((item) => item.status !== 'closed').length} 张合约 · 按最近估值`, value: f.cash(-totals.optionCny) }) : ''}`, { side: '校准现金', action: 'form:open:cash:calibrate' })}
-    ${block(market.isToday && market.loaded ? '今日行情' : '最近行情', html`<div class="kv"><span>${view.sources.days.mixed ? dailyTitle(view) : '股票涨跌'}</span><span class="pair">${dailyValue(view, f)}</span></div>
+    ${block(market.isToday && market.loaded ? '今日行情' : '最近行情', html`<div class="kv"><span>${view.sources.days.mixed || view.sources.days.vague ? dailyTitle(view) : '股票涨跌'}</span><span class="pair">${dailyValue(view, f)}</span></div>
       ${rate('港元兑人民币', market.rates.HKD)}${rate('美元兑人民币', market.rates.USD)}
       ${stamp ? hint(stamp, 'plain') : ''}`, { side: '数据详情', action: 'go:data' })}`;
 }
@@ -103,7 +103,7 @@ function daily({ view, f, range }) {
   return points.map((point, index) => ({ point, before: points[index - 1] })).reverse().map(({ point, before }) => {
     const hole = before && addDays(before.date, 1) < point.date ? [addDays(before.date, 1), addDays(point.date, -1)] : null;
     return html`${row({
-      action: `sheet:point:${point.date}`, title: datedLabel(point.date, today), note: point.missing ? REASON[point.missing] : point.live ? '今天，随行情变化' : point.cashModel ? `组合快照${point.late ? ` · 补上${point.late.synced ? '晚到' : '后来记下'}的 ${point.late.count} 笔${point.late.estimated ? '，估计' : ''}` : point.makeup === 'added' ? ' · 补入打新在途' : ''}` : '不含现金',
+      action: `sheet:point:${point.date}`, title: datedLabel(point.date, today), note: point.missing ? REASON[point.missing] : point.live ? '今天，随行情变化' : point.cashModel ? `组合快照${point.late ? ` · 补上${point.late.synced ? '晚到' : '后来记下'}的 ${point.late.count} 笔${point.late.estimated ? '，估计' : ''}` : point.makeup === 'added' ? ' · 补入打新在途' : ''}${point.closing?.items && !point.closing.quiet ? ' · 按成交日补上收盘' : ''}` : '不含现金',
       value: f.cash(point.netCny, { digits: 2 }), valueNote: start && point.date >= start.date ? html`净入金 ${f.cash(inflow(point.date), { plus: true })}` : ''
     })}${hole ? html`<p class="hole">${hole[0] === hole[1] ? dayLabel(hole[0]) : `${datedLabel(hole[0], today)}至 ${dayLabel(hole[1])}`}没有记录</p>` : ''}`;
   });

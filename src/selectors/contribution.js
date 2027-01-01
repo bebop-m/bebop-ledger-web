@@ -10,16 +10,8 @@ const MIN_DAYS = 30;
 const sum = (list, of = (item) => item) => list.reduce((total, item) => total + of(item), 0);
 const before = (date) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
-/* 从 from 日终到 to 日终。股数按成交往回推，每两次成交之间股价变化和汇率变化分开算 */
-function companyOf(symbol, { from, to, pricedOn, trades, sharesNow, prices, currency }) {
-  const own = trades.filter((item) => item.symbol === symbol);
-  const sharesOn = (date) => { const left = sharesNow - sum(own.filter((item) => item.date > date), (item) => (item.side === 'sell' ? -item.shares : item.shares)); return Math.abs(left) < SHARE ? 0 : left; };
-  const within = own.filter((item) => item.date > from && item.date <= to).sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : left.side === right.side ? 0 : left.side === 'buy' ? -1 : 1));
-  const [held, kept] = [sharesOn(from), sharesOn(to)];
-  if (!held && !kept && !within.length) return null;
-  const [start, end] = [held ? prices.on(symbol, from) : null, kept ? prices.on(symbol, pricedOn) : null];
-  const feeCny = -sum(within, (item) => item.feeCny);
-  if ((held && !start) || (kept && !end)) return { covered: false, held, kept, startCny: null, priceCny: 0, fxCny: 0, feeCny: 0 };
+/* 从期初走到期末，每两次成交之间股价变化和汇率变化分开算。年度归因和区间明细用的都是这一段 */
+export function walk({ shares: held, start, end, within, currency, prices }) {
   let [shares, last, priceCny, fxCny] = [held, start, 0, 0];
   const step = (next) => {
     if (shares && last) { priceCny += shares * (next.price - last.price) * next.rate; fxCny += shares * last.price * (next.rate - last.rate); }
@@ -33,6 +25,22 @@ function companyOf(symbol, { from, to, pricedOn, trades, sharesNow, prices, curr
     if (Math.abs(shares) < SHARE) shares = 0;
   });
   if (end) step(end);
+  return { priceCny, fxCny, shares };
+}
+/* 同一天先买后卖 */
+export const inOrder = (list) => [...list].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : left.side === right.side ? 0 : left.side === 'buy' ? -1 : 1));
+
+/* 从 from 日终到 to 日终。股数按成交往回推，每两次成交之间股价变化和汇率变化分开算 */
+function companyOf(symbol, { from, to, pricedOn, trades, sharesNow, prices, currency }) {
+  const own = trades.filter((item) => item.symbol === symbol);
+  const sharesOn = (date) => { const left = sharesNow - sum(own.filter((item) => item.date > date), (item) => (item.side === 'sell' ? -item.shares : item.shares)); return Math.abs(left) < SHARE ? 0 : left; };
+  const within = inOrder(own.filter((item) => item.date > from && item.date <= to));
+  const [held, kept] = [sharesOn(from), sharesOn(to)];
+  if (!held && !kept && !within.length) return null;
+  const [start, end] = [held ? prices.on(symbol, from) : null, kept ? prices.on(symbol, pricedOn) : null];
+  const feeCny = -sum(within, (item) => item.feeCny);
+  if ((held && !start) || (kept && !end)) return { covered: false, held, kept, startCny: null, priceCny: 0, fxCny: 0, feeCny: 0 };
+  const { priceCny, fxCny } = walk({ shares: held, start, end, within, currency, prices });
   return { covered: true, held, kept, startCny: start ? held * start.price * start.rate : 0, startPrice: start?.price ?? null, endPrice: end?.price ?? null, priceCny, fxCny, feeCny };
 }
 

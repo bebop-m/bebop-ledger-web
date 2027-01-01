@@ -41,8 +41,9 @@ const ledger = (parts) => ({
   recordTombstones: { cashFlowIds: [], tradeIds: [], ipoRoundIds: [], holdingSymbols: [], holdingDeletes: [] },
   lastUpdatedAt: '', ...parts
 });
+/* 报价写明是哪天成交的，和正式行情文件一样。没写成交日的情况在测试里单独去掉 */
 const market = (quotes, rates = CNY, updatedAt = '2026-08-18T07:00:00Z') => ({
-  ok: true, updatedAt, rates, quotes: Object.fromEntries(quotes.map((item) => [item.symbol, item]))
+  ok: true, updatedAt, rates, quotes: Object.fromEntries(quotes.map((item) => [item.symbol, { tradedOn: updatedAt.slice(0, 10), ...item }]))
 });
 
 /* 区间变化的手算答案。没写的项目不核对 */
@@ -567,7 +568,7 @@ const offset = {
 /* ── 日常账本遇上行情停更、行情没取到。数字与 normal 相同，只是变成估算 ── */
 const AUGUST_CHANGE = { exact: true, netChange: 12640, inflow: 10000, returned: 2640, confirmed: false, cashGap: 0, dividend: 540 };
 const late = {
-  ...normal, id: 'late', title: '行情停更', note: '行情停在 8 月 1 日，数字按那天估算', market: { ...normal.market, updatedAt: '2026-08-01T07:00:00Z' },
+  ...normal, id: 'late', title: '行情停更', note: '行情停在 8 月 1 日，数字按那天估算', market: { ...normal.market, updatedAt: '2026-08-01T07:00:00Z', quotes: Object.fromEntries(Object.entries(normal.market.quotes).map(([symbol, item]) => [symbol, { ...item, tradedOn: '2026-07-31' }])) },
   expected: { 'totals/netCny': 368420.6, 'market/stale': true, ...change('month', '2026-07-31', 355780.6, { ...AUGUST_CHANGE, reasons: 'quotes-stale' }) }
 };
 const offline = {
@@ -731,9 +732,43 @@ const longRun = {
   })
 };
 
+/* ── 跨年与变化归因（K2a） ──
+   12 月 25 日：700 + 2,000 + 现金 1,000 ＝ 3,700。之后入金 300、收权利金 500、买大秦铁路 100 加费用 2、到账股息 20，现金 1,718。
+   12 月 31 日快照里美股还是前一天的 10 美元：2,900 + 1,718 − 期权负债 300 ＝ 4,318。当天收盘 12 美元元旦才到，补 10×2×7 ＝ 140，年末 4,458。
+   元旦美元 7 → 7.1：852 + 2,200 + 1,718 − 300 ＝ 4,470。今年只有汇率 12。
+   近 7 天 +770 ＝ 入金 300 ＋ 股价 242（美股 142、长江电力 100）＋ 汇率 10 ＋ 股息 20 ＋ 期权 200 − 费用 2 */
+const MICROSOFT = 'MSFT'; const YEAR_END = { CNY: 1, USD: 7, HKD: 0.9 }; const TAKEN = { priceUpdatedAt: '2027-01-01T01:00:00Z' };
+const newYear = {
+  id: 'new-year', title: '跨年', note: '美股年末收盘元旦才收到，一周里有入金、股息、期权和买卖', today: '2027-01-01',
+  market: market([{ ...quote(MICROSOFT, '微软', 12, 10), market: 'US', currency: 'USD', tradedOn: '2026-12-31', ...TAKEN }, { ...quote(YANGTZE, '长江电力', 21, 21), tradedOn: '2026-12-31', ...TAKEN }, { ...quote(DAQIN, '大秦铁路', 10, 10), tradedOn: '2026-12-31', ...TAKEN }], { ...YEAR_END, USD: 7.1 }, '2027-01-01T01:00:00Z'),
+  prices: { version: 1, updatedAt: '', dates: ['2026-12-25'], rates: { HKD: [0.9], USD: [7] }, prices: { [MICROSOFT]: [10], [YANGTZE]: [20] } },
+  ledger: ledger({
+    holdings: [holding(1, MICROSOFT, 10), holding(2, YANGTZE, 100), holding(3, DAQIN, 0)], nextId: 4, positionOpeningDate: '2026-01-01', currentCashCny: 1718, currentCashAsOfDate: '2026-12-30', rates: YEAR_END,
+    cashFlows: [flow('cf_ny', '2026-12-26', 'deposit', 300)], trades: [trade('tr_ny', '2026-12-29', DAQIN, 'buy', 10, 10, { feeCny: 2 })], dividendLedger: [dividend('div_ny', YANGTZE, '2026-12-30', 0.2, 100, 20)],
+    options: [{ ...contract('op_ny', YANGTZE, 'put', '2026-12-28', '2027-01-29', 19, 1000, 0.5, []), quotes: [{ date: '2026-12-31', price: 0.3 }] }],
+    dailySnapshots: [
+      snapshot('2026-12-25', 3700, [[MICROSOFT, 10], [YANGTZE, 100]], { totalMarketValueCny: 2700, cashCny: 1000, rates: YEAR_END }),
+      snapshot('2026-12-31', 4318, [[MICROSOFT, 10], [YANGTZE, 100], [DAQIN, 10]], { totalMarketValueCny: 2900, cashCny: 1718, optionLiabilityCny: 300, rates: YEAR_END })
+    ]
+  })
+};
+
+/* 年末两只美股一涨一跌正好抵消：10×(12−10)×7 ＝ 140，10×(8−10)×7 ＝ −140，合计仍是 1,400 + 1,800 ＝ 3,200。
+   港股没写成交日，20 → 21 的 100×1×0.9 ＝ 90 分不清是哪天的，暂算在今年，写明待核实 */
+const PINDUODUO = 'PDD'; const TENCENT_HK = '00700.HK';
+const levelClose = {
+  id: 'level-close', title: '年末抵消', note: '年末两只一涨一跌正好抵消，另一只没写成交日', today: '2027-01-01',
+  market: { ...market([{ ...quote(MICROSOFT, '微软', 12, 10), market: 'US', currency: 'USD', tradedOn: '2026-12-31', ...TAKEN }, { ...quote(PINDUODUO, '拼多多', 8, 10), market: 'US', currency: 'USD', tradedOn: '2026-12-31', ...TAKEN }, { ...quote(TENCENT_HK, '腾讯控股', 21, 20), market: 'HK', currency: 'HKD', tradedOn: '' }], YEAR_END, '2027-01-01T01:00:00Z') },
+  prices: { version: 1, updatedAt: '', dates: ['2026-12-31'], rates: { HKD: [0.9], USD: [7] }, prices: { [MICROSOFT]: [10], [PINDUODUO]: [10], [TENCENT_HK]: [20] } },
+  ledger: ledger({
+    holdings: [holding(1, MICROSOFT, 10), holding(2, PINDUODUO, 10), holding(3, TENCENT_HK, 100)], nextId: 4, positionOpeningDate: '2025-01-01', currentCashCny: 0, currentCashAsOfDate: '2025-12-31', rates: YEAR_END,
+    dailySnapshots: ['2025-12-31', '2026-12-31'].map((date) => snapshot(date, 3200, [[MICROSOFT, 10], [PINDUODUO, 10], [TENCENT_HK, 100]], { totalMarketValueCny: 3200, cashCny: 0, rates: YEAR_END }))
+  })
+};
+
 export const SAMPLES = [normal, empty, allCash, missingCost, crossYear, calibrated, deleted, gaps, underwater, closed, sparse, revised, ipoSpan, fallback, amended, ahead, savedOnly, halfPosted, offset, late, offline, partial, ipoDay, lateDividend, rebought, mixedDays, thin];
 /* 有期权的样例旧版读不全，不参加和旧版的逐项对照 */
-export const OPTION_SAMPLES = [longRun];
+export const OPTION_SAMPLES = [longRun, newYear, levelClose];
 
 /* 读不懂或不能直接当账本的原文。status 与 kind 是期望的判别结果。 */
 export const RAW_SAMPLES = [

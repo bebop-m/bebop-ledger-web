@@ -71,7 +71,8 @@ export function scenarioResult(context) {
   const byStock = ui.base === 1 || !usable; const part = byStock ? 'ofStock' : 'ofNet';
   const percent = (value) => f.percent(value, { digits: 1 });
   const most = largest.map((item) => item && html`${nameOf(item.symbol)} ${percent(item[part])}`);
-  const priced = view.sources.days?.on || view.market.date;
+  // 有没写成交日的，只说哪天取到，不说成那天的股价
+  const { on: tradedOn, vague } = view.sources.days || {}; const priced = vague ? view.market.date : tradedOn || view.market.date;
   return html`${wrong.length ? inset(hint('有一项要填数字，先按没填算。', 'warn')) : ''}
     ${none ? inset(hint(mode === 'own' ? '选几张看看。' : `没有未了结的 ${RIGHT[mode]}。`, 'plain')) : ''}
     ${block(mode === 'now' || none ? '现在' : '前后对照', html`${kv('净资产', pair(netCny, (value) => f.cash(value, FINE)))}${kv('股票市值', pair(stockCny, (value) => f.cash(value, FINE)))}${kv('现金', cashCny[0] === null ? '没有填写余额' : pair(cashCny, (value) => f.cash(value, FINE)))}${kv('期权负债', pair(owedCny, (value) => f.cash(value, FINE)))}
@@ -84,7 +85,7 @@ export function scenarioResult(context) {
       ${rows.map((item) => row({ action: view.holdings.some((one) => one.symbol === item.symbol) ? `company:${item.symbol}` : '', lead: mark(item.symbol, nameOf(item.symbol)), title: nameOf(item.symbol),
     note: html`${pair(item.shares, f.shares)} 股${item.short ? html` · 差 ${f.shares(item.short)} 股要买来交` : ''}${item.touched && item.averageCostCny[1] !== null ? html` · 成本 ${pair([item.averageCostCny[0] ?? item.averageCostCny[1], item.averageCostCny[1]], (value) => f.price(value))}` : ''}`,
     value: pair(item[part], percent), valueNote: f.cash(item.valueCny[1], FINE) }))}`) : ''}
-    ${inset(hint(`按 ${priced ? datedLabel(priced, view.today) : '现有'}的股价和汇率，只是推演，账本不变。${deals.length ? '交收日从到期日推算，不含费用。' : ''}`, 'plain'))}`;
+    ${inset(hint(`按 ${priced ? `${datedLabel(priced, view.today)}${vague ? '取到' : ''}` : '现有'}的股价和汇率，只是推演，账本不变。${deals.length ? '交收日从到期日推算，不含费用。' : ''}`, 'plain'))}`;
 }
 
 export function scenario(context) {

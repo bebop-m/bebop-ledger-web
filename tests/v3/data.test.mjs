@@ -84,7 +84,9 @@ test('周末照样更新，但成交是周五的，不叫今日', () => {
   const weekend = open('normal', (sample) => { Object.values(sample.market.quotes).forEach((item) => { item.tradedOn = '2026-08-14'; }); });
   assert.deepEqual([weekend.market.isToday, weekend.market.stale, weekend.market.dailyPnlCny], [false, false, -1264]);
   assert.equal(dailyTitle(weekend), '8 月 14 日股票涨跌');
-  assert.equal(dailyTitle(open('normal')), '今日股票涨跌', '旧文件没有成交日，仍按文件日期');
+  assert.equal(dailyTitle(open('normal')), '今日股票涨跌');
+  const undated = open('normal', (sample) => { Object.values(sample.market.quotes).forEach((item) => { delete item.tradedOn; }); });
+  assert.deepEqual([dailyTitle(undated), undated.market.isToday], ['最近交易日涨跌 · 日期不明', false], '旧文件没有成交日，不拿刷新文件的那天顶上');
 });
 
 test('D3-03 各市场不是同一天成交：合计照给，标题不叫今日，日期在数据详情', () => {
@@ -107,8 +109,8 @@ test('D3-03 没算进合计的、或没有涨跌的旧成交，不改变标题',
   assert.equal(said((quotes) => { delete quotes[HK].previousClose; quotes['600900.SH'].tradedOn = quotes[NINGHU].tradedOn = '2026-08-17'; quotes[HK].tradedOn = '2026-08-18'; }), '8 月 17 日股票涨跌');
   // 今天的 A 股都持平，港股昨天的涨跌也不能说成整个账本昨天的
   assert.equal(said((quotes) => { ['600900.SH', NINGHU].forEach((symbol) => { quotes[symbol].previousClose = quotes[symbol].price; }); }), '各市场最近交易日涨跌');
-  // 有的没写成交日，按取到价格的那天
-  assert.equal(said((quotes) => { delete quotes[NINGHU].tradedOn; quotes[HK].tradedOn = '2026-08-18'; }), '今日股票涨跌');
+  // 有的没写成交日，说不清是哪天的，不叫今日（K2a）
+  assert.equal(said((quotes) => { delete quotes[NINGHU].tradedOn; quotes[HK].tradedOn = '2026-08-18'; }), '最近交易日涨跌 · 日期不明');
 });
 
 test('汇率从来没取到过时，文件里的默认值不当成真的', () => {
