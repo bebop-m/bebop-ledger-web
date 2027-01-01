@@ -9,10 +9,12 @@ import { icon } from '../ui/icons.js';
 import { THEMES } from '../ui/theme.js';
 import { mark } from '../ui/marks.js';
 import { untouched } from '../commands/begin.js';
+import { askAgain, choose, chosen } from '../commands/adopt.js';
 import { differing } from '../commands/merge.js';
 import { RULE_NAMES, tagName } from '../selectors/decisions.js';
 import { previewOf } from '../selectors/read-model.js';
 import { recordName } from './forms.js';
+import { adoption, planOf } from './adopt.js';
 import { observeNote } from './observe.js';
 import { away, balances } from './setup.js';
 import { code, held } from './shared.js';
@@ -24,15 +26,16 @@ export const syncAsks = (status) => ['conflict', 'books', 'broken', 'denied'].in
 /* 一句话说清到哪一步了：[标题, 说明, 行尾的小标签] */
 function wordsOf(status, today) {
   const last = status.at ? `上次同步 ${whenOf(status.at, today)}` : '';
-  const count = status.conflicts.length;
+  const count = status.conflicts.length; const calm = status.conflicts.filter((item) => item.calm).length;
+  const left = status.unsettled ? '和云端不同的地方还没选，联网后再看。' : '';
   if (status.busy && ['idle', 'pending', 'offline'].includes(status.phase)) return ['正在同步', '可以照常记账。', ['同步中', 'open']];
   return {
     off: ['还没有开启', '现在只存在这台设备上。', ['关闭', '']],
     idle: ['正在查看', last || '可以照常记账。', ['同步中', 'open']],
     synced: ['已同步', status.empty ? '记下第一笔以后自动上传。' : last, ['已同步', 'done']],
     pending: ['待上传', `已存在这台设备上，稍后自动上传。${last}`, ['待上传', 'open']],
-    offline: ['离线', `照常记账，联网后自动同步。${last}`, ['离线', '']],
-    conflict: [`${count} 处待选`, `这台设备的账已存好${last ? ` · ${last}` : ''}`, ['待选', 'warn']],
+    offline: ['离线', left || `照常记账，联网后自动同步。${last}`, ['离线', '']],
+    conflict: calm ? [`云端有 ${calm} 处更正`, '看一遍改了什么，一次采用就好。', ['待选', 'warn']] : [`${count} 处待选`, `这台设备的账已存好${last ? ` · ${last}` : ''}`, ['待选', 'warn']],
     books: ['两边的账不一样', '选好以前，两边都不会变。', ['待选', 'warn']],
     denied: ['云端没有授权', '账都在这台设备上，重新授权后自动接着同步。', ['需要授权', 'warn']],
     refused: ['云端没有收下', '账都在这台设备上，稍后自动再试。', ['待上传', '']],
@@ -181,7 +184,9 @@ function titleOf({ family, kind, id, mine, theirs }, { nameOf, view }) {
 /* 选项。两边各记了一笔的，问的是一笔还是两笔；成交单号相同的一定是一笔，只问留哪边的 */
 const asksCount = ({ kind, single }) => kind === 'twin' && !single;
 const optionsOf = (conflict) => (conflict.split ? ['mine', 'theirs', 'both'] : asksCount(conflict) ? ['theirs', 'both'] : ['mine', 'theirs']);
-const chosenOf = (ui, conflict) => (optionsOf(conflict).includes(ui.choices?.[conflict.key]) ? ui.choices[conflict.key] : optionsOf(conflict)[0]);
+/* 第一次接上云端时不预先替用户选：云端更正过的默认用云端的，要单独定的空着（K1-1）。
+   选过以后有一边又变了的也空着，不留先前的，也不换成默认的（K1-03） */
+const chosenOf = (ui, conflict) => (optionsOf(conflict).includes(chosen(ui.choices, conflict)) ? chosen(ui.choices, conflict) : askAgain(ui.choices, conflict) ? '' : conflict.calm === undefined ? optionsOf(conflict)[0] : conflict.calm ? 'theirs' : '');
 
 /* 只问合约里的一处时，说清别的成交不跟着选（J3-06） */
 const leadOf = ({ family, kind, terms, split, legs, mine, theirs }) => (family !== 'options' ? '' : terms ? '开仓填得不一样，选一个留下，各次了结都留着。' : split ? '两边各记了一次展期，内容不同。是同一次就选一个，别的成交都留着。'
@@ -189,14 +194,15 @@ const leadOf = ({ family, kind, terms, split, legs, mine, theirs }) => (family !
 function choice(conflict, index, context) {
   const { ui, view } = context; const { source } = context.sync.status;
   const [title, note] = titleOf(conflict, context); const now = chosenOf(ui, conflict);
-  const count = asksCount(conflict); const lead = conflict.single ? `两边记了同一张成交单，只算一次。选一个留下${!conflict.legs.mine && !conflict.legs.theirs ? '' : conflict.mine.id === conflict.theirs.id ? '，别的成交都留着' : '，两次开仓都还在'}。` : leadOf(conflict) || (overSettled(conflict) ? '两边了结的合起来比开仓的多，选一边的留下。' : LEAD[conflict.kind]);
+  const count = asksCount(conflict); const lead = conflict.single ? `两边记了同一张成交单，只算一次。选一个留下${!conflict.legs.mine && !conflict.legs.theirs ? '' : conflict.mine.id === conflict.theirs.id ? '，别的成交都留着' : '，两次开仓都还在'}。` : conflict.alike ? '两边各记了一笔很像的，日期或费用有出入。是同一笔吗？' : leadOf(conflict) || (overSettled(conflict) ? '两边了结的合起来比开仓的多，选一边的留下。' : LEAD[conflict.kind]);
   const card = (side) => {
     const on = now === side; const at = count ? '' : whenOf(conflict.at[side === 'mine' ? 0 : 1], view.today);
-    return html`<button type="button" class="version" role="radio" aria-checked="${on ? 'true' : 'false'}" data-a="form:pick:${index}:${side}"><span class="versionHead"><strong>${conflict.split && side !== 'both' ? `是同一次，用${sideName(side, source)}的` : count ? (side === 'both' ? (conflict.next ? '是两次，都留着' : '是两笔，都留着') : conflict.next ? '是同一次，留一次' : '是同一笔，留一笔') : sideName(side, source)}</strong><small>${at}</small><i aria-hidden="true">${on ? icon('check', 17) : ''}</i></span>${count ? (side === 'both' ? '' : inside(conflict, conflict.split ? side : 'theirs', context)) : inside(conflict, side, context)}</button>`;
+    return html`<button type="button" class="version" role="radio" aria-checked="${on ? 'true' : 'false'}" data-a="form:pick:${index}:${side}"><span class="versionHead"><strong>${conflict.split && side !== 'both' ? `是同一次，用${sideName(side, source)}的` : count ? (side === 'both' ? (conflict.next ? '是两次，都留着' : '是两笔，都留着') : conflict.next ? '是同一次，留一次' : conflict.alike ? '是同一笔，用云端的' : '是同一笔，留一笔') : sideName(side, source)}</strong><small>${at}</small><i aria-hidden="true">${on ? icon('check', 17) : ''}</i></span>${count ? (side === 'both' ? (conflict.alike ? html`<small class="cap">这台设备记的</small>${inside(conflict, 'mine', context)}` : '') : inside(conflict, conflict.split ? side : 'theirs', context)) : inside(conflict, side, context)}</button>`;
   };
-  return html`<section class="conflict" role="radiogroup" aria-label="${title}"><div class="section"><h2>${title}</h2><span class="cap">${note}</span></div><div class="inset"><p class="hint plain">${lead}</p>${optionsOf(conflict).map(card)}</div></section>`;
+  return html`<section class="conflict" role="radiogroup" aria-label="${title}"><div class="section"><h2>${title}</h2><span class="cap">${note}</span></div><div class="inset"><p class="hint plain">${!now && askAgain(ui.choices, conflict) ? '刚才选过以后，这一处又变了，重新选一次。' : ''}${lead}</p>${optionsOf(conflict).map(card)}</div></section>`;
 }
 const saveText = ({ conflicts, source }, ui) => {
+  const left = conflicts.filter((item) => !chosenOf(ui, item)).length; if (left) return `还有 ${left} 处要选`;
   const sides = new Set(conflicts.map((item) => chosenOf(ui, item)));
   return conflicts.some(asksCount) || sides.size > 1 ? '按选好的保存' : `保留${sideName([...sides][0], source)}的版本`;
 };
@@ -223,6 +229,8 @@ export function syncing(context) {
   const token = asking ? html`${field('GitHub 授权码', 'token', { type: 'password', extra: html`autocapitalize="off" autocorrect="off" spellcheck="false"` })}${hint('只存在这台设备上，只发给 GitHub。给它私有账本那一个仓库的读写权限就够了。', 'plain')}` : '';
   if (status.phase === 'denied' && access) return html`${hero}${inset(html`${token}<div class="formNote" role="alert"></div>${primary('重新授权', 'form:grant')}${row({ action: 'form:disable', lead: symbolIcon('x'), title: '关闭同步', note: '两边的账都留着' })}`, 'bottom')}`;
   if (status.phase === 'off') return html`${hero}${inset(html`${token}<div class="formNote" role="alert"></div>${primary('开启同步', 'form:enable')}${hint('先存在这台设备上，再传到你的私有云端。断网照常记，联网后自动接着传。', 'plain')}${access?.ready ? row({ action: 'form:revoke', lead: symbolIcon('x'), title: '移除授权码', note: '从这台设备上删掉，账都留着' }) : ''}${preview}`, 'bottom')}`;
+  if (status.phase === 'conflict' && status.first) return html`${hero}${adoption(context, { choice, titleOf, labels: LABELS, shown, preview })}`;
+  delete ui.listed;
   if (status.phase === 'conflict') return html`${hero}${status.conflicts.map((item, index) => choice(item, index, context))}${inset(html`<div class="formNote" role="alert"></div>${primary(saveText(status, ui), 'form:resolve')}${row({ action: 'go:backup', lead: symbolIcon('hist'), title: '查看本地副本', note: '没选的那份也会留在这里' })}${preview}`, 'bottom')}`;
   if (status.phase === 'books') return html`${hero}${books(context)}${preview ? inset(preview, 'bottom') : ''}`;
   if (status.phase === 'broken') return html`${hero}${inset(html`<div class="formNote" role="alert"></div>${primary('用这台设备的重新上传', 'form:again')}${preview}`, 'bottom')}`;
@@ -248,6 +256,10 @@ export function connectSync(main, tools) {
     busy = false; done(status); redraw();
     if (said[status.phase]) tools.notice(said[status.phase]);
   }
+  /* 停到还没选的那一处 */
+  const show = (at) => { const card = main.querySelector(`[data-a^="form:pick:${at}:"]`); card?.scrollIntoView({ block: 'center' }); card?.focus({ preventScroll: true }); };
+  /* 存好了才忘掉选过什么。没连上的留着，联网后不会悄悄变回默认的 */
+  const done = (next) => { if (next.phase !== 'conflict' && !next.unsettled) { delete ui.choices; delete ui.each; } };
   /* 填了一半的授权码不能被重画清掉 */
   const typed = () => main.querySelector('[name=token]')?.value.trim() || '';
   /* 收下授权码。没填就停在原处说一声 */
@@ -266,7 +278,7 @@ export function connectSync(main, tools) {
     async act(name, value) {
       if (busy) return;
       const { status } = sync;
-      if (name === 'pick') { const [index, side] = value.split(':'); const item = status.conflicts[Number(index)]; if (item) { ui.choices = { ...ui.choices, [item.key]: side }; redraw(); } }
+      if (name === 'pick') { const [index, side] = value.split(':'); const item = (ui.listed || status.conflicts)[Number(index)]; if (item) { ui.choices = choose(ui.choices, item, side); redraw(); } }
       else if (name === 'book') { ui.book = value; redraw(); }
       else if (name === 'enable') { if (granted()) await wait('正在开启', () => sync.enable()); }
       else if (name === 'grant') { if (granted()) await wait('正在连接', () => sync.check()); }
@@ -274,7 +286,24 @@ export function connectSync(main, tools) {
       else if (name === 'check') await wait('', () => sync.check());
       else if (name === 'disable') { await sync.disable(); redraw(); tools.notice('已关闭同步'); }
       else if (name === 'again') await wait('正在上传', () => sync.choose('mine'));
-      else if (name === 'resolve') await wait('正在保存', () => sync.resolve(Object.fromEntries(status.conflicts.map((item) => [item.key, chosenOf(ui, item)]))), (next) => { if (next.phase !== 'conflict') delete ui.choices; });
+      else if (name === 'resolve') {
+        const open = status.conflicts.findIndex((item) => !chosenOf(ui, item)); if (open >= 0) { show(open); return; }
+        // 按下就是选定了看着的这几处，默认的也算
+        const choices = Object.fromEntries(status.conflicts.map((item) => [item.key, chosenOf(ui, item)])); status.conflicts.forEach((item) => { ui.choices = choose(ui.choices, item, choices[item.key]); });
+        await wait('正在保存', () => sync.resolve(choices), done);
+        if (sync.status.phase === 'conflict' && sync.status.conflicts.some((item) => askAgain(ui.choices, item))) tools.notice('内容又有变化，再看一遍');
+      }
+      else if (name === 'adopt') {
+        const plan = planOf(tools.getContext());
+        if (plan.open.length) { show(ui.listed.indexOf(plan.open[0])); return; }
+        const many = status.conflicts.some((item) => item.calm);
+        await wait('正在保存', () => sync.resolve(plan.choices, plan.late), (next) => { delete ui.plan; done(next); });
+        // 没有连上，或者期间有一边又变了，都没有采用。采用了、只是还没传上去的，账已经在这台设备上了
+        const { status: now } = sync;
+        if (now.phase === 'offline' && now.unsettled) tools.notice('现在离线，还没有采用。联网后再按一次');
+        else if (now.phase === 'conflict') tools.notice('内容又有变化，再看一遍');
+        else if (many && !now.unsettled) tools.notice(now.phase === 'synced' ? '已采用云端更正' : '已采用云端更正，稍后自动上传');
+      }
       else if (name === 'choose') await wait('正在保存', () => sync.choose(ui.book === 'theirs' ? 'theirs' : 'mine'), () => { delete ui.book; delete ui.seenBook; });
     },
     stop() { stopped = true; }

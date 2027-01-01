@@ -10,6 +10,7 @@ import { writeExchange, isExchange, readExchange } from '../storage/exchange.js'
 import { covers, differences, related } from '../storage/compare.js';
 import { checksum } from '../storage/snapshot.js';
 import { readBook, untouched } from './begin.js';
+import { sortOut } from './adopt.js';
 import { includes, mergeBooks, sameContent } from './merge.js';
 import { newOperation } from './ledger.js';
 
@@ -38,21 +39,35 @@ export function createSyncNotes({ backend }) {
 export function createSync({ ledger, remote, earlier = async () => null, notes, env, online = () => globalThis.navigator?.onLine !== false, onChange = () => {}, now = () => new Date(), later = (work, ms) => setTimeout(work, ms), cancel = (timer) => clearTimeout(timer), lock = (work) => work() }) {
   /* phase：off 没开，idle 还没查过，synced 一致，pending 待上传，offline 离线，
      conflict 有几处要选，books 两边是不同的账，denied 没有权限，refused 云端不收，future 云端由更新的版本保存，broken 云端读不出来。busy 是正在同步 */
-  let status = { phase: 'off', at: '', conflicts: [], source: '', theirs: null };
+  let status = { phase: 'off', at: '', conflicts: [], source: '', theirs: null, unsettled: null };
+  /* 和云端还有没选的（K1-2）。记在存储里，断网、重启以后也还知道页面上的是这台设备的数，没有核对过 */
+  let unsettled = null;
   let running = null; let again = false; let timer = 0; let failures = 0; let stopped = false; let picks = NONE;
-  const show = (next) => { status = { ...status, conflicts: [], theirs: null, source: '', busy: false, ...next }; onChange(status); };
+  const show = (next) => { status = { ...status, conflicts: [], theirs: null, source: '', first: false, busy: false, ...next, unsettled: next.phase === 'off' ? null : unsettled }; onChange(status); };
+  const settle = async (value) => { if (!value && !unsettled) return; unsettled = value; await notes.set('unsettled', value); };
+  /* 两边没有共同的一份：说清哪几处只是云端更正过，能一次采用，哪几处要单独选（K1-1） */
+  const asking = (answer, mine, theirs, first) => {
+    if (!first) return { conflicts: answer.conflicts, first };
+    // 按下以后内容又变过，只认一部分会对不上预览：整份重新列，先前按的不带过来
+    picks = NONE;
+    // 单独问过的一直单独问。云端后来又改了一次，看着像是更正，也不能替用户定（K1-03）
+    const asked = new Set(unsettled?.asked);
+    return { conflicts: sortOut(mergeBooks(null, mine, theirs, env()).conflicts || answer.conflicts, mine, theirs).map((item) => (asked.has(item.key) ? { ...item, calm: false } : item)), first };
+  };
   const own = () => ledger.snapshot;
   /* 逐处的选择里，要放弃这台设备那一边的，只在它还是用户看到的样子时算数，点下以后又改过的重新问。
-     留下这台设备的，后来改的本来就在里面。别的记录变了不影响 */
+     留下这台设备的，后来改的本来就在里面。别的记录变了不影响。
+     第一次接上云端时没有共同的一份，这台设备那边变了的，选了哪边都重新问（K1-03） */
   const standing = (base, mine, theirs, { choices, shown }, from) => {
-    if (!Object.values(choices).includes('theirs')) return choices;
+    const bound = (side) => side === 'theirs' || !base;
+    if (!Object.values(choices).some(bound)) return choices;
     // 校准现金会顺带重写每笔的现金标记，那不是用户改的。余额没有编号，还要看是哪一次定的
     const words = (item) => JSON.stringify(item, (name, value) => (['cashTrackedCny', 'updatedAt'].includes(name) ? undefined : value)); const face = ({ kind, mine: own, at }) => words(['cash', 'debt'].includes(kind) ? [own, at?.[0]] : own); const seen = new Map(shown.map((item) => [item.key, item]));
     const fresh = new Map((mergeBooks(base, mine, theirs, { ...env(), from }).conflicts || []).map((item) => [item.key, item]));
     // 卖超的牵涉好几笔，又记一笔时它的 key 就变了，所以一笔一笔看
     const kept = ({ family, mine: items }) => items.every((item) => words(mine[family]?.find(({ id }) => id === item.id)) === words(item));
     const same = (key) => { const was = seen.get(key); return Boolean(was) && (was.kind === 'oversold' ? kept(was) : !fresh.has(key) || face(fresh.get(key)) === face(was)); };
-    return Object.fromEntries(Object.entries(choices).filter(([key, side]) => side !== 'theirs' || same(key)));
+    return Object.fromEntries(Object.entries(choices).filter(([key, side]) => !bound(side) || same(key)));
   };
   /* swap 是定下 base 时这份账的换账标识。排队等候时又整份换过的，不能再拿原来的 base 去合 */
   const mergeWith = (base, theirs, picked, from, swap) => (mine) => {
@@ -69,6 +84,7 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
   const remember = async (version, snapshot, swap) => {
     const at = now().toISOString();
     await notes.set('cloud', { version, text: JSON.stringify(snapshot), at, swap });
+    await settle(null);
     return at;
   };
   async function push(version, swap) {
@@ -103,7 +119,7 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
     const found = await earlier();
     if (!found?.text) return { swap };
     const version = `old:${found.version}`;
-    const done = async (now) => { await notes.set('earlier', { version, swap: now }); await forgetBlank(); return { swap: now }; };
+    const done = async (now) => { await notes.set('earlier', { version, swap: now }); await settle(null); await forgetBlank(); return { swap: now }; };
     const note = await notes.get('earlier');
     if (note?.version === version && note.swap === swap) return { swap };
     const [answers, whole] = seen === version ? [picked, choose] : [NONE, ''];
@@ -119,7 +135,7 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
       if (!start && !related(mine, theirs)) return books();
       const answer = await ledger.absorb(mergeWith(start, theirs, answers, 'cloud', swap));
       if (answer.swapped) return { stop: { phase: 'pending', more: true } };
-      if (answer.conflicts) return { stop: { phase: 'conflict', version, conflicts: answer.conflicts, source: 'cloud', theirs } };
+      if (answer.conflicts) return { stop: { phase: 'conflict', version, ...asking(answer, own(), theirs, !start), source: 'cloud', theirs } };
       if (answer.stuck || (!answer.ok && answer.reason === 'invalid')) return books();
       return answer.ok ? done(swap) : { stop: { phase: 'pending' } };
     }
@@ -183,7 +199,7 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
         }
         const answer = await ledger.absorb(mergeWith(base || start, theirs, answers, 'cloud', swap));
         if (answer.swapped) return { phase: 'pending', more: true };
-        if (answer.conflicts) return { phase: 'conflict', version: found.version, conflicts: answer.conflicts, source: 'cloud', theirs };
+        if (answer.conflicts) return { phase: 'conflict', version: found.version, ...asking(answer, own(), theirs, !base && !start), source: 'cloud', theirs };
         if (answer.stuck || (!answer.ok && answer.reason === 'invalid')) { if (whole === 'theirs') { took = await take(true); if (took) return took; continue; } if (whole !== 'mine') return { phase: 'books', version: found.version, theirs, gap: differences(mine, theirs) }; const saved = await ledger.absorb(keepBoth); if (!saved.saved) return { phase: 'pending' }; }
         else if (!answer.ok) return { phase: 'pending' };
         // 云端的内容已经在本机这份里了，先记下，中途断了也不会再问一遍
@@ -222,10 +238,13 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
         if (!await takeLegacy(options)) return status;
         const enabled = await notes.get('enabled');
         if (!enabled) { show({ phase: 'off' }); return status; }
-        status = { ...before, phase: before.phase === 'off' ? 'idle' : before.phase, busy: true }; onChange(status);
+        unsettled ||= await notes.get('unsettled') || null;
+        status = { ...before, phase: before.phase === 'off' ? 'idle' : before.phase, busy: true, unsettled }; onChange(status);
         result = await lock(() => pass(options));
       } catch (error) { result = { phase: HOLD[error?.kind] || 'pending', failed: true }; }
       const { more = false, failed = false, ...next } = result;
+      if (['conflict', 'books'].includes(next.phase)) await settle({ kind: next.phase, count: next.conflicts?.length || 0, at: now().toISOString(), asked: [...new Set([...(unsettled?.asked || []), ...(next.conflicts || []).filter((item) => item.calm === false).map((item) => item.key)])] });
+      else if (next.phase === 'synced') await settle(null);
       show({ took: 0, empty: false, gap: null, version: '', ...next, at: next.at || (await notes.get('cloud'))?.at || '' });
       failures = failed || next.phase === 'pending' ? failures + 1 : 0;
       if (more) plan(AFTER_MS); else if (['pending'].includes(next.phase) && failures <= AGAIN_MS.length) plan(AGAIN_MS[failures - 1]);
@@ -242,9 +261,10 @@ export function createSync({ ledger, remote, earlier = async () => null, notes, 
     touched() { if (status.phase === 'off') return; if (['synced', 'idle'].includes(status.phase)) show({ phase: online() ? 'pending' : 'offline' }); failures = 0; if (online()) plan(AFTER_MS); },
     async enable() { if (!await notes.set('enabled', true)) return status; return run(); },
     /* 关掉以后云端那份还在，本机照常用 */
-    async disable() { cancel(timer); await running; await notes.set('enabled', false); await forgetBlank(); show({ phase: 'off' }); return status; },
+    async disable() { cancel(timer); await running; await notes.set('enabled', false); await forgetBlank(); await settle(null); show({ phase: 'off' }); return status; },
     /* 有的冲突要等前面的选完才看得出来（卖超就是）。前面选过的一起带上，不然会来回问 */
-    resolve(choices) { const seen = status.version; const before = picks.seen === seen ? picks : NONE; picks = { seen, choices: { ...before.choices, ...choices }, shown: [...before.shown, ...status.conflicts] }; return run({ picked: picks, seen }); },
+    /* also 是先前一处选完才露出来、预览时已经一起选了的 */
+    resolve(choices, also = []) { const seen = status.version; const before = picks.seen === seen ? picks : NONE; picks = { seen, choices: { ...before.choices, ...choices }, shown: [...before.shown, ...status.conflicts, ...also] }; return run({ picked: picks, seen }); },
     choose: (side) => run({ choose: side, over: own(), seen: status.version }),
     stop() { stopped = true; cancel(timer); }
   };

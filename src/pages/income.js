@@ -9,7 +9,7 @@ import { compareLife, compareYear } from '../selectors/benchmark.js';
 import { sourceIn, yearlyRow } from '../selectors/yearly.js';
 import { originOf, summary, trading } from './review.js';
 import { longRow } from './long.js';
-import { CURRENCY } from './shared.js';
+import { CURRENCY, ownNote, ownWord } from './shared.js';
 
 /* 从年中才算起的，写明起始日。跨了年的连年份一起写，不叫“今年” */
 const sinceLabel = (item) => `${datedLabel(item.from, `${item.year}-01-01`)}起`;
@@ -115,7 +115,7 @@ function monthly(context) {
 export function income(context) {
   const { view, ui } = context;
   if (!view.returns.years.length) { const more = longRow(context); return html`${empty('还没有收益记录', '记账几天后，这里会自动算出赚了多少。', 'line')}${more ? block('更多', more) : ''}`; }
-  return html`${tabs('tab', ['历年收益', '月度复盘'], ui.tab ?? 0, 'fluid')}${ui.tab === 1 ? monthly(context) : career(context)}
+  return html`${tabs('tab', ['历年收益', '月度复盘'], ui.tab ?? 0, 'fluid')}${ownNote(context)}${ui.tab === 1 ? monthly(context) : career(context)}
     ${block('更多', html`${longRow(context)}${row({ action: 'go:track', lead: symbolIcon('line'), title: '资产轨迹', note: '按日期查看净资产' })}`)}`;
 }
 
@@ -167,8 +167,9 @@ function companiesPart(item, context) {
 const nextDay = (date) => new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
 
 /* 摘要和归因共用的主数字，与期初、净入金、期末三项 */
-function mainOf(item, { f }) {
-  return html`<div class="hero"><div class="cap">${item.partial.from ? sinceLabel(item) : item.current ? '今年至今' : item.partial.to ? `截至 ${dayLabel(item.to)}` : '全年'}${headline(item, f)[0]}</div><div class="moneyLine">${headline(item, f)[1]}${known(item.gainCny) && known(item.rate) ? badge(html`收益率 ${f.percent(item.rate, PLUS)}`, 'open') : ''}</div></div>`;
+function mainOf(item, context) {
+  const { f } = context;
+  return html`<div class="hero"><div class="cap">${item.partial.from ? sinceLabel(item) : item.current ? '今年至今' : item.partial.to ? `截至 ${dayLabel(item.to)}` : '全年'}${ownWord(context)}${headline(item, f)[0]}</div><div class="moneyLine">${headline(item, f)[1]}${known(item.gainCny) && known(item.rate) ? badge(html`收益率 ${f.percent(item.rate, PLUS)}`, 'open') : ''}</div></div>`;
 }
 function figuresOf(item, { view, f, compare }) {
   return html`${stats(...[[item.partial.from ? '期初净资产' : '年初净资产', item.startNetCny, {}], ['净入金', item.netInflowCny, PLUS], [item.current ? '当前净资产' : item.partial.to ? '期末净资产' : '年末净资产', item.endNetCny, {}]].filter(([, value]) => known(value)).map(([name, value, more]) => stat(name, f.cash(value, { ...more, digits: 0 }))))}
@@ -193,7 +194,7 @@ export function annual(context) {
   const item = yearOf(context);
   if (!item) return empty('还没有年度记录', '', 'book');
   const tab = context.ui.tab ?? 0;
-  return html`${tabs('tab', ['摘要', '持仓', '归因', '交易'], tab, 'fluid')}${[() => summary(item, context, { top: mainOf(item, context), figures: figuresOf(item, context) }), () => book(item, context), () => why(item, context), () => trading(item, context)][tab]()}`;
+  return html`${tabs('tab', ['摘要', '持仓', '归因', '交易'], tab, 'fluid')}${ownNote(context)}${[() => summary(item, context, { top: mainOf(item, context), figures: figuresOf(item, context) }), () => book(item, context), () => why(item, context), () => trading(item, context)][tab]()}`;
 }
 
 /* ── 怎么算的 ── */

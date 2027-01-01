@@ -28,6 +28,7 @@
     "v3:decisions": "node scripts/v3/verify-decisions.mjs",
     "v3:observe": "node scripts/v3/verify-observe.mjs",
     "v3:long": "node scripts/v3/verify-long.mjs",
+    "v3:adopt": "node scripts/v3/verify-adopt.mjs",
     "v3:share": "node scripts/v3/verify-share.mjs",
     "v3:candidate": "node scripts/v3/verify-candidate.mjs",
     "v3:rollback": "node scripts/v3/rollback.mjs",

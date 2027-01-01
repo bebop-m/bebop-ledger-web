@@ -1,6 +1,6 @@
 /* 几个页面共用的取名、口径提示和行 */
 import { html } from '../ui/html.js';
-import { datedLabel, dayLabel } from '../ui/format.js';
+import { datedLabel, dayLabel, localTime } from '../ui/format.js';
 import { arrow, badge, hint, inset, primary, row, symbolIcon } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
 import { mark } from '../ui/marks.js';
@@ -44,6 +44,14 @@ export function marketNote({ view, nameOf }) {
   if (savedFx.length) return `${currency(savedFx)}汇率未更新，按上次汇率估算。`;
   return missingPrevious.length ? `${who(missingPrevious)}缺昨收价，涨跌暂不合计。` : '';
 }
+/* 和云端还有没选的（K1-2）：这时页面上的是这台设备的数，没有和云端核对过。写清来源，点进去看两边各是多少。
+   只认云端那边的；没有开同步、演示账本都没有这回事 */
+export const unsettled = ({ sync, demo }) => (demo ? null : sync?.status?.unsettled || null);
+const checkedAt = ({ at }, today) => { if (!at) return ''; const { date, time } = localTime(at); return ` · ${date === today ? '今天' : datedLabel(date, today)} ${time}`; };
+export const ownNote = (context) => { const found = unsettled(context); return found ? html`<button type="button" class="notice ownNote" data-a="go:sync"><span>这台设备的数，${found.kind === 'books' ? '和云端的账不一样' : `和云端还有 ${found.count} 处不同`}${checkedAt(found, context.view.today)}</span>${arrow()}</button>` : ''; };
+/* 收益前面加的两个字 */
+export const ownWord = (context) => (unsettled(context) ? '本机' : '');
+
 /* 总览金额下面的一行小字，点开是数据详情。只在总览出现一次，其它页不再重复。
    汇率沿用上次的、数字都还在，就不在这里说。只有记录本身有错、要使用者改的，才用醒目的提示框 */
 export function notice(context) {

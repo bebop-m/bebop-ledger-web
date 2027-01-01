@@ -142,7 +142,7 @@ const REFUSED = {
   damaged: '这份文件读不出来，可能不完整，或者不是账本。', future: '这份文件由更新的版本导出，更新后再导入。',
   template: '这是旧版自带的示例，不是你的账本。', unread: '文件没有打开，再选一次。'
 };
-const lastDay = (snapshot) => ['trades', 'cashFlows', 'dailySnapshots'].flatMap((family) => (snapshot[family] || []).map((item) => String(item?.date || ''))).sort().at(-1) || '';
+export const lastDay = (snapshot) => ['trades', 'cashFlows', 'dailySnapshots'].flatMap((family) => (snapshot[family] || []).map((item) => String(item?.date || ''))).sort().at(-1) || '';
 
 /* 换上以前先看一眼的那几个数。有几只暂时没有报价时，知道的那部分照样给出来 */
 export function balances(snapshot, { totals, dividends, trades, cashFlows, receipts, ipoRounds, ...view }, f, today) {

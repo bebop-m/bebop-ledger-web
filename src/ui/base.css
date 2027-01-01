@@ -146,6 +146,7 @@ svg { display: block; flex: none; }
 /* 一行小字也能点：按钮够高，上下用负边距收回，版面和原来一行字一样 */
 button.notice { position: relative; display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; margin-block: -13px -6px; padding-block: 0; text-align: left; }
 .rough { margin-right: 2px; color: var(--sub); font-size: calc(12 * var(--u)); font-weight: 400; letter-spacing: 0; }
+button.ownNote { margin-block: 0; padding-block: 6px; }
 .rangeNote { padding: 0 var(--pad) 14px; margin-top: -6px; color: var(--sub); font-size: calc(12.5 * var(--u)); line-height: 1.6; }
 .rangeNote.center { padding-bottom: 0; margin-top: 6px; text-align: center; }
 
@@ -560,6 +561,13 @@ section .hint + .primary { margin-top: 14px; }
 .version .kv { min-height: 36px; border-bottom: 0; }
 .version .kv b { min-width: 0; overflow-wrap: anywhere; }
 .version .gone { margin: 12px 0 2px; color: var(--sub); font-size: calc(14 * var(--u)); }
+.adoptGroup { border-bottom: 1px solid var(--border); }
+.adoptGroup > summary > span:first-child { color: var(--ink); font-size: calc(14 * var(--u)); }
+.adoptItem { padding: 10px 0 4px; border-top: 1px solid var(--border); }
+.adoptItem strong { font-size: calc(14 * var(--u)); font-weight: 600; }
+.adoptItem .kv, .more .adoptSide ~ .kv { min-height: 34px; border-bottom: 0; }
+h3.cap { margin: 0; font-weight: 400; }
+.adoptSide { margin-top: 14px; }
 .conflict + .conflict { border-top: 7px solid var(--soft); }
 
 /* ── 放大文字（I1） ──

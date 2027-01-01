@@ -48,6 +48,7 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
   let saidTimer = 0;
   let reloading = false;
   let asked = ''; // 已经提过的同步状态
+  let settled = JSON.stringify(''); // 页面上写着的“还没和云端核对”是哪一次的
   let form = null; // 正在填的表单
   let book = ledger?.id; // 正在看的是哪一份账
 
@@ -302,6 +303,9 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
       const { route, sheet: open } = router.current;
       if (syncAsks(status) && asked !== status.phase && !status.busy && route !== 'sync') notice('同步有待处理的', ['查看', 'go:sync']);
       if (!status.busy) asked = syncAsks(status) ? status.phase : '';
+      const now = JSON.stringify(status.unsettled ? [status.unsettled.kind, status.unsettled.count] : '');
+      // 数还没核对过的说法一变，正在看的那一页跟着改。填表的页不重画
+      if (now !== settled) { settled = now; if (['home', 'allocation', 'track', 'income', 'annual', 'share'].includes(route) && !open) { refresh({ changed: true }); return; } }
       if (route === 'home') drawHead(router.current); else if (['settings', 'sync'].includes(route) && !open) refresh({ changed: true });
     },
     /* 行情晚到时换上新数据，不动当前位置和已打开的弹层 */

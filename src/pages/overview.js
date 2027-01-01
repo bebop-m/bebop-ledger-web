@@ -8,7 +8,7 @@ import { recentWaiting } from '../selectors/dividends.js';
 import { observeCard } from './observe.js';
 import { openingRow, start, unstarted } from './setup.js';
 import { untouched } from '../commands/begin.js';
-import { CERTAINTY, RANGES, code, dailyTitle, dailyValue, hasAssets, held, knownPart, names, netCaption, notice, payoutRow, rough, sortReasons, waitingRow } from './shared.js';
+import { CERTAINTY, RANGES, code, dailyTitle, dailyValue, hasAssets, held, knownPart, names, netCaption, notice, ownNote, ownWord, payoutRow, rough, sortReasons, waitingRow } from './shared.js';
 
 const NEAR_DAYS = 31;
 const MAX_DUE = 2;
@@ -17,11 +17,11 @@ const withinRange = (view, range) => view.history.points.filter((point) => point
 const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 
 /* 三个数：变化、净入金、收益。估算的标“约”，也不上涨跌色。有记录对不上时，差额里不全是收益，换个叫法 */
-function changeStats(item, f, first) {
+function changeStats(item, f, first, own = '') {
   const { asks, netRough, returnRough } = sortReasons(item);
   const cell = (name, value, yes = false, cls = '') => html`<span class="stat"><span>${name}</span><b class="${cls}">${rough(value, yes)}</b></span>`;
   const none = item.returnCny === null;
-  return html`<button type="button" class="stats totline" data-a="sheet:change">${cell(first, f.cash(item.netChangeCny, { plus: true }), netRough && item.netChangeCny !== null)}${cell('净入金', f.cash(item.netInflowCny, { plus: true }))}${cell(asks.length && !none ? '扣除净入金后' : '账面收益', f.cash(item.returnCny, { plus: true }), returnRough && !none, item.confirmed && !none ? f.tone(item.returnCny) : '')}</button>`;
+  return html`<button type="button" class="stats totline" data-a="sheet:change">${cell(first, f.cash(item.netChangeCny, { plus: true }), netRough && item.netChangeCny !== null)}${cell('净入金', f.cash(item.netInflowCny, { plus: true }))}${cell(asks.length && !none ? `${own}扣除净入金后` : `${own}账面收益`, f.cash(item.returnCny, { plus: true }), returnRough && !none, item.confirmed && !none && !own ? f.tone(item.returnCny) : '')}</button>`;
 }
 /* 起点不是约定的那一天，写一句从哪天算起。有记录对不上的，名称已经换成“扣除净入金后”，点开看原因，数据详情里也有，这里不再催 */
 function rangeNote({ history, today, completeness }, range) {
@@ -32,11 +32,12 @@ function rangeNote({ history, today, completeness }, range) {
   ].join('');
   return text ? html`<p class="rangeNote">${text}</p>` : '';
 }
-function trail({ view, f, range }, name, first) {
+function trail(context, name, first) {
+  const { view, f, range } = context;
   const points = withinRange(view, range).filter(usable);
   const broken = !f.hidden && new Set(points.map((point) => point.segment)).size > 1;
   return html`${trend(points, f, { name })}${broken && name === 'track' ? html`<p class="rangeNote center">断开处没有连续的记录</p>` : ''}
-    ${ranges('range', RANGES, range)}${changeStats(view.history.ranges[range], f, first)}${rangeNote(view, range)}`;
+    ${ranges('range', RANGES, range)}${changeStats(view.history.ranges[range], f, first, ownWord(context))}${rangeNote(view, range)}`;
 }
 
 function recent(context) {
@@ -60,7 +61,7 @@ export function home(context) {
   const blank = (context.ledger ? untouched(context.ledger.snapshot) : !hasAssets(view)) && view.history.points.length < 2;
   return html`<div class="hero"><button type="button" class="heroLink" data-a="go:allocation"><span class="cap">${netCaption(view, '净资产 · CNY')} ${arrow()}</span>${f.hero(totals.netCny)}</button>
       <div class="subline">${totals.netCny === null ? knownPart(totals.knownNetCny, f) : held(view).length ? html`${dailyTitle(view)} ${dailyValue(view, f)}` : '没有持有股票'}</div></div>
-    ${notice(context)}${observeCard(context)}
+    ${ownNote(context)}${notice(context)}${observeCard(context)}
     ${blank ? empty('还没有记录', '记下第一笔后，这里会显示净资产和走势。', 'line', ['记一笔', 'go:add']) : trail(context, 'home', '净资产变化')}
     <section class="rule">${section('今年股息', { side: '查看全部', action: 'go:dividends' })}
       <button type="button" class="yearDividend" data-a="go:dividends"><span class="dual"><span>累计到账<b>${f.cash(dividends.receivedCny)}</b></span><span>全年预计<b>${f.cash(dividends.projectedCny)}</b></span></span>
@@ -81,7 +82,7 @@ export function allocation(context) {
   const stamp = !market.loaded ? '这次没有取到报价。' : market.date ? `更新于 ${datedLabel(market.date, view.today)} ${market.time}。` : '';
   const rate = (label, { value, source }) => kv(`${label}${source === 'ledger' ? ' · 账本上次保存' : ''}`, f.rate(value));
   return html`${hero(netCaption(view, '净资产 · CNY'), f.hero(totals.netCny), gross === null ? knownPart(totals.knownNetCny, f) : html`<span>总资产 ${f.cash(gross)}</span><span>减去负债 ${f.cash(totals.liabilityCny + (totals.optionCny || 0))}</span>`)}
-    ${gross > 0 && parts.every((part) => part >= 0) ? inset(html`${strip(parts, f)}${legend([['股票', share(parts[0])], ['现金', totals.cashCny === null ? '未填写' : share(parts[1])], ['在途', share(parts[2])]])}`, 'assetStrip') : ''}
+    ${ownNote(context)}${gross > 0 && parts.every((part) => part >= 0) ? inset(html`${strip(parts, f)}${legend([['股票', share(parts[0])], ['现金', totals.cashCny === null ? '未填写' : share(parts[1])], ['在途', share(parts[2])]])}`, 'assetStrip') : ''}
     ${block('资产明细', html`${row({ action: 'go:holdings', lead: symbolIcon('pie'), title: '股票市值', note: `${held(view).length} 只 · 人民币`, value: f.cash(totals.stockCny) })}
       ${row({ action: 'go:records', lead: symbolIcon('cash'), title: '现金余额', note: totals.cashCny === null ? '未填写' : '已追踪 · 查看流水', value: f.cash(totals.cashCny) })}
       ${row({ action: 'go:ipo', lead: symbolIcon('clock'), title: '打新在途', note: rounds ? `${rounds} 轮 · 按剩余成本` : '没有在途', value: f.cash(totals.inTransitCny) })}
@@ -109,7 +110,7 @@ function daily({ view, f, range }) {
 }
 export function track(context) {
   const { view, f } = context;
-  return html`${hero(netCaption(view, '期末净资产'), f.hero(view.totals.netCny), view.totals.netCny === null ? knownPart(view.totals.knownNetCny, f) : '')}${trail(context, 'track', '资产变化')}
+  return html`${hero(netCaption(view, '期末净资产'), f.hero(view.totals.netCny), view.totals.netCny === null ? knownPart(view.totals.knownNetCny, f) : '')}${ownNote(context)}${trail(context, 'track', '资产变化')}
     ${block('每日快照', daily(context), { side: '流水', action: 'go:records' })}`;
 }
 

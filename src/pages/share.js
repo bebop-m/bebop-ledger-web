@@ -4,6 +4,7 @@ import { html } from '../ui/html.js';
 import { createFormat, datedLabel, dayLabel } from '../ui/format.js';
 import { logo } from '../ui/icons.js';
 import { badge, empty, hint, inset, kv, primary, row, stat, symbolIcon } from '../ui/components.js';
+import { unsettled } from './shared.js';
 import { mixOf, posterOf } from '../selectors/year-review.js';
 import { RING, barsOf, drawPoster, ringOf, toneOf } from '../ui/poster.js';
 
@@ -26,7 +27,7 @@ export function wordsOf(poster) {
     ...(poster.shares ? { ring: { date: dayLabel(poster.shares.date), rows: poster.shares.rows.map(({ label, tenths, rest }) => ({ label, tenths, rest, share: portion(tenths) })) } } : {})
   };
 }
-const posterIn = ({ view, params, ui, f, nameOf }) => { const item = yearIn(view, params); return item && posterOf(view, item, { reveal: ui.reveal === true, hidden: f.hidden, ratio: ui.ratio === true, names: ui.names === true, nameOf }); };
+const posterIn = ({ view, params, ui, f, nameOf, sync, demo }) => { const item = yearIn(view, params); return item && posterOf(view, unsettled({ sync, demo }) ? { ...item, unsettled: true } : item, { reveal: ui.reveal === true, hidden: f.hidden, ratio: ui.ratio === true, names: ui.names === true, nameOf }); };
 const ringPart = ({ date, rows }) => html`<div class="ring"><div class="ringShape"><svg viewBox="0 0 ${RING.size} ${RING.size}" aria-hidden="true">${ringOf(rows).map((path, index) => (path ? html`<path class="${toneOf(rows[index], index)}" d="${path}"/>` : ''))}</svg><div><b>股票持仓</b><small>${date}</small></div></div>
       <ul class="ringRows">${rows.map((item, index) => html`<li><i class="${toneOf(item, index)}" aria-hidden="true"></i><span>${item.label}</span><b>${item.share}</b></li>`)}</ul></div>`;
 /* 不能画的时候说一句为什么，别的照样能分享 */
@@ -47,7 +48,7 @@ export function share(context) {
     ${f.hidden ? row({ lead: symbolIcon('off'), title: '金额已隐藏', note: '图上的收益率也一起遮住了' }) : html`${choice('reveal', ui.reveal, 'eye', '展示实际金额', '收益与股息，不含账号')}
       ${mix.why ? row({ lead: symbolIcon('pie'), title: '图上不放持仓比例', note: WHY[mix.why](mix.date) }) : choice('ratio', ui.ratio, 'pie', '显示持仓比例', '前五大与其余，默认不写公司名称')}
       ${!mix.why && ui.ratio ? choice('names', ui.names, 'list', '显示公司名称', '只用这一次，离开本页就关掉') : ''}`}
-    ${poster.rough ? hint('这一年的现金或持股还有说不清的差额，图上的收益写明是估算。', 'plain') : ''}${primary('检查分享内容', 'sheet:proof')}${hint('这是本地预览，不会上传或发送。', 'plain')}`, 'bottom')}`;
+    ${unsettled(context) ? hint('这台设备的账和云端还没有核对，图上的收益写明是估算。', 'plain') : poster.rough ? hint('这一年的现金或持股还有说不清的差额，图上的收益写明是估算。', 'plain') : ''}${primary('检查分享内容', 'sheet:proof')}${hint('这是本地预览，不会上传或发送。', 'plain')}`, 'bottom')}`;
 }
 
 /* ── 分享前检查 ──

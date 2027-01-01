@@ -33,7 +33,7 @@ const steady = (value) => (Array.isArray(value) ? value.map(steady) : isRecord(v
 const text = (value) => JSON.stringify(steady(value)) ?? '';
 const keyIn = { holdings: (item) => symbolOf(item?.symbol), dividendLedger: payoutKey, yearlyManual: (item) => String(item?.year ?? '') };
 /* 一条记录在哪份账里都一样的名字。没有编号的用内容当名字，一模一样的几条各算各的 */
-function indexed(snapshot, family) {
+export function indexed(snapshot, family) {
   const found = new Map();
   rows(snapshot?.[family]).forEach((item) => {
     const own = (keyIn[family] || ((one) => String(one?.id ?? '').trim()))(item) || `#${checksum(text(item))}`;
@@ -65,7 +65,7 @@ export const differing = (family, left, right) => fieldsOf(left, right).filter((
 const same = (family, left, right) => (!left || !right ? !left && !right : !differing(family, left, right).length);
 
 /* 用户自己定下的派息：确认过、手填过、改过期的。其余是程序估的，会重算 */
-const byHand = (item) => Boolean(item) && (item.confirmed === true || item.confidence === 'manual' || item.sharesSource === 'manual' || item.payDateSource === 'manual');
+export const byHand = (item) => Boolean(item) && (item.confirmed === true || item.confidence === 'manual' || item.sharesSource === 'manual' || item.payDateSource === 'manual');
 /* 程序估的一条，公告那几项用最近的行情说的，股数和金额不动（H3） */
 function latestNotice(item, left, right) {
   const seen = (one) => Date.parse(one.noticedAt || '') || 0;
@@ -315,6 +315,16 @@ function sharedRefs(options, index) {
 /* 期权的开仓和每次了结各看各的时间，不能拿整张合约最后一次改动的 */
 const stampOf = (revisions, name) => { const [, id, leg] = name.split('|'); return rows(revisions).findLast((item) => item.family === 'options' && item.recordId === id && !item.quote && (item.leg || 'open') === leg)?.at || ''; };
 const stampIn = (revisions, key) => rows(revisions).findLast((item) => recordKey(item) === key)?.at || '';
+
+/* 第一次接上云端时，两边各有一笔很像、编号却不同的：多半是云端补录时费用或日期填得更准，不悄悄算成两笔（K1-1） */
+const ALIKE_DAYS = 5;
+const closeDays = (left, right) => Math.abs(Date.parse(`${left}T00:00:00Z`) - Date.parse(`${right}T00:00:00Z`)) <= ALIKE_DAYS * 86400000;
+function alike(family, left, right) {
+  const [one, two] = [left, right].map((item) => READ[family](item));
+  if (family === 'trades') return symbolOf(one.symbol) === symbolOf(two.symbol) && one.side === two.side && one.currency === two.currency && near(one.shares, two.shares) && closeDays(one.date, two.date) && Math.abs(one.price - two.price) <= Math.abs(two.price) * 0.01;
+  if (family === 'cashFlows') return one.type === two.type && near(one.amountCny, two.amountCny) && closeDays(one.date, two.date);
+  return family === 'ipoRounds' && one.name === two.name && near(one.shares, two.shares) && closeDays(one.buyDate, two.buyDate);
+}
 
 /* 合并。choices 是用户对每一处的选择：mine、theirs，两边各记一笔的可以选 both，成交单号相同的（single）不行。
    给出 snapshot，或者还要用户选的 conflicts；两边怎么合都对不上时给 stuck */
@@ -625,14 +635,16 @@ export function mergeBooks(given, first, second, { market = null, today: day = n
     // 先定前面那张，再定从它展期来的
     const line = fresh('mine', 'theirs');
     if (family === 'options') line.sort(([, left], [, right]) => depthOf(left) - depthOf(right));
-    line.forEach(([key, item]) => {
-      if (!merged[family].has(key)) return;
+    const met = new Set();
+    for (const loose of !given && from === 'cloud' ? [false, true] : [false]) line.forEach(([key, item]) => {
+      if (!merged[family].has(key) || met.has(key)) return;
       // 一台记成展期，另一台分两笔记、漏了单号的，也问一声
       const half = (other) => family === 'options' && Boolean(item.rolledFrom) !== Boolean(other.rolledFrom) && !apartRefs(item, other);
-      const at = free.findIndex(([twin, other]) => !(family === 'trades' && broughtBy(key) && broughtBy(twin)) && !(family === 'options' && [item, other].every((one) => deals.apart.has(one.rolledFrom?.leg))) && differing(family, item, other).every((field) => (['ref', 'multiplierFrom'].includes(field) && half(other)) || ['id', 'note', 'use', 'sells', 'events', 'quotes', 'rolledFrom'].includes(field)) && ['sells', 'events'].every((field) => nameless(valueOf(family, item, field)) === nameless(valueOf(family, other, field))));
+      const at = loose ? free.findIndex(([, other]) => alike(family, item, other)) : free.findIndex(([twin, other]) => !(family === 'trades' && broughtBy(key) && broughtBy(twin)) && !(family === 'options' && [item, other].every((one) => deals.apart.has(one.rolledFrom?.leg))) && differing(family, item, other).every((field) => (['ref', 'multiplierFrom'].includes(field) && half(other)) || ['id', 'note', 'use', 'sells', 'events', 'quotes', 'rolledFrom'].includes(field)) && ['sells', 'events'].every((field) => nameless(valueOf(family, item, field)) === nameless(valueOf(family, other, field))));
       if (at < 0) return;
+      met.add(key);
       const [[twin, other]] = free.splice(at, 1);
-      const side = (family === 'options' && rollSide(item, other)) || ask(`twin|${family}|${key}|${twin}`, { kind: 'twin', family, id: key, mine: item, theirs: other, base: null, at: [item.createdAt || '', other.createdAt || ''] });
+      const side = (family === 'options' && rollSide(item, other)) || ask(`twin|${family}|${key}|${twin}`, { kind: 'twin', ...(loose ? { alike: true } : {}), family, id: key, mine: item, theirs: other, base: null, at: [item.createdAt || '', other.createdAt || ''] });
       if (side !== 'both') { const drop = side === 'theirs' ? key : twin; swapped.set(`${family}|${drop}`, drop === key ? twin : key); merged[family].delete(drop); lone.push(`${family}|${drop}`); if (family === 'options') { const [gone, stay] = drop === key ? [item, other] : [other, item]; standIn(drop, drop === key ? twin : key, gone.rolledFrom, stay.rolledFrom); dropClose(gone, stay, drop === key ? 'mine' : 'theirs'); if (!stay.ref && gone.ref) { const id = drop === key ? twin : key; merged.options.set(id, { ...merged.options.get(id), ref: gone.ref }); filled.set(id, gone.ref); } } if (family === 'trades') relink(drop, drop === key ? twin : key); }
     });
     // 跟着买卖选回来的合约，可能又带着去掉的那次了结
@@ -696,10 +708,30 @@ export function mergeBooks(given, first, second, { market = null, today: day = n
   const byDay = { trades: 'date', cashFlows: 'date', ipoRounds: 'buyDate', options: 'date', investModels: 'createdAt', decisions: 'createdAt' };
   Object.entries(byDay).forEach(([family, date]) => result[family]?.sort((left, right) => `${right?.[date]}|${right?.id}`.localeCompare(`${left?.[date]}|${left?.id}`)));
   result.dividendLedger?.sort((left, right) => `${left?.exDate}|${left?.symbol}`.localeCompare(`${right?.exDate}|${right?.symbol}`));
+  /* 第一次接上云端、又采用了云端更正的：这台设备自己留下的快照是按更正以前的账算的，从受影响的那天起不带过去，免得污染云端的历史（K1-2）。
+     那天以前的照旧留着；整份原来的账另有副本 */
+  const outdated = new Set(); const fixedFrom = !given && from === 'cloud' ? correctedFrom() : null;
+  function correctedFrom() {
+    const days = [];
+    sides.forEach((side, name) => {
+      if (side !== 'theirs' || !(name in choices)) return;
+      if (name === 'account|cash') { days.push([grounds.mine.asOf, grounds.theirs.asOf].sort()[0] || ''); return; }
+      if (name === 'account|liability') { days.push(''); return; }
+      const [family, key] = [name.slice(0, name.indexOf('|')), name.slice(name.indexOf('|') + 1)];
+      const pair = [index.mine[family]?.get(key), index.theirs[family]?.get(key)].filter(Boolean);
+      // 手填的年度数、归仓和税率不改每天的净资产；期初股数从记账起点起就影响
+      if (family === 'yearlyManual' || (family === 'holdings' && !differing(family, ...pair).some((field) => ['quantity', 'shares'].includes(field)))) return;
+      pair.forEach((item) => days.push(family === 'dividendLedger' ? [item.receivedDate, item.payDate, item.exDate].filter(Boolean).sort()[0] || '' : item.buyDate || item.date || ''));
+    });
+    // 认定是同一笔、用了云端那笔的
+    Object.entries(choices).filter(([key, side]) => side === 'theirs' && key.startsWith('twin|')).forEach(([key]) => { const [, family, own] = key.split('|'); const item = index.mine[family]?.get(own); if (item) days.push(item.buyDate || item.date || ''); });
+    return days.length ? days.sort()[0] : null;
+  }
   /* 每天的快照和归档。两边都有、又不同的用云端那份（和旧版比时用这边的），今天的在下面重新算 */
   Object.entries(DAYS).forEach(([family, field]) => {
     const names = (book) => new Map(rows(book[family]).map((item) => [String(item?.[field]), item]));
     const [old, own, other] = [base, mine, theirs].map(names);
+    if (fixedFrom !== null) own.forEach((item, name) => { if (!other.has(name) && name >= fixedFrom.slice(0, name.length)) { outdated.add(`${family}|${name}`); own.delete(name); } });
     const list = [...new Set([...other.keys(), ...own.keys()])].map((name) => { const chosen = pickOf(old.get(name), own.get(name), other.get(name)); return chosen === undefined && !(text(old.get(name)) === text(own.get(name)) || text(old.get(name)) === text(other.get(name))) ? (from === 'legacy' ? own.get(name) || other.get(name) : other.get(name) || own.get(name)) : chosen; }).filter(Boolean);
     if (list.length || Array.isArray(theirs[family])) result[family] = list.sort((left, right) => (family === 'dailySnapshots' ? String(left.date).localeCompare(String(right.date)) : right.year - left.year));
   });
@@ -892,13 +924,13 @@ export function mergeBooks(given, first, second, { market = null, today: day = n
   if (problems.length) return { stuck: problems };
   // 不管选了什么，同一张成交单都不能收付两次
   if (sharedRefs(indexed(result, 'options'), index).length) return { stuck: [{ code: 'same-ref', family: 'options', id: '' }] };
-  const lost = unaccounted(books, result, { sides, lone, estimates, crossed, index });
-  return lost.length ? { stuck: lost } : { snapshot: withWriter(result) };
+  const lost = unaccounted(books, result, { sides, lone, estimates, crossed, index, outdated });
+  return lost.length ? { stuck: lost } : { snapshot: withWriter(result), outdated: [...outdated] };
 }
 const payoutKeyOf = (sourceId) => { const parts = String(sourceId).split('|'); const amount = Number(parts[2]); return parts.length === 4 && Number.isFinite(amount) ? [parts[0], parts[1], amount.toFixed(6).replace(/\.?0+$/, '') || '0', parts[3]].join('|') : String(sourceId); };
 
 /* 合完再独立数一遍：两边的每一条都得有下落。留着、被另一边删掉、或者用户没选它，三样必居其一 */
-function unaccounted({ base, mine, theirs }, result, { sides, lone, estimates, crossed, index }) {
+function unaccounted({ base, mine, theirs }, result, { sides, lone, estimates, crossed, index, outdated }) {
   const found = [];
   const books = { mine, theirs };
   for (const [side, facing] of [['mine', 'theirs'], ['theirs', 'mine']]) {
@@ -918,7 +950,7 @@ function unaccounted({ base, mine, theirs }, result, { sides, lone, estimates, c
     Object.entries(DAYS).forEach(([family, field]) => {
       const names = (book) => new Set(rows(book[family]).map((item) => String(item?.[field])));
       const [now, old, other] = [result, base, books[facing]].map(names);
-      names(books[side]).forEach((name) => { if (!now.has(name) && !(old.has(name) && !other.has(name))) found.push({ code: 'lost', family, id: name }); });
+      names(books[side]).forEach((name) => { if (!now.has(name) && !outdated.has(`${family}|${name}`) && !(old.has(name) && !other.has(name))) found.push({ code: 'lost', family, id: name }); });
     });
   }
   return found;
