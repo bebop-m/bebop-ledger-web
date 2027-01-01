@@ -14,7 +14,10 @@ import { readOriginalLedger } from '../storage/read-original.js';
 import { RemoteError, createOldLedger, createPrivateRemote, createPublicList } from '../storage/remote.js';
 import { LEDGER_VERSION, blankSnapshot } from '../storage/snapshot.js';
 import { applyTheme } from '../ui/theme.js';
+import { whenCalm } from './calm.js';
 import { HISTORY_FILES, createFeeds } from './feeds.js';
+import { createLiveQuotes, quotesAllowed } from './live-quotes.js';
+import { createReload } from './reload.js';
 import { mountShell } from './shell.js';
 import '../ui/tokens.css';
 import '../ui/base.css';
@@ -81,24 +84,25 @@ async function start() {
     sample = { raw: sampleRaw(item) };
     stubs = { 'data/market.json': item.market, 'data/fundamentals.json': item.fundamentals, 'data/report_calendar.json': item.reports, 'data/price-history.json': item.prices };
   }
-  let app = null; let book = null; let feeds = null;
-  const env = () => ({ market: feeds?.got.market, prices: feeds?.got.prices, today: new Date(), now: Date.now() });
-  const read = () => openLedger(book.ledger.text, { ...feeds.got, today: new Date(), supported: LEDGER_VERSION }).view;
+  let app = null; let book = null; let feeds = null; let quotes = null;
+  // 行情文件和直接取到的报价合成的一份，记账、估值、比较都用它
+  const got = () => ({ ...feeds?.got, market: quotes ? quotes.market() : feeds?.got.market });
+  const env = () => ({ market: got().market, prices: feeds?.got.prices, today: new Date(), now: Date.now() });
+  const read = () => openLedger(book.ledger.text, { ...got(), today: new Date(), supported: LEDGER_VERSION }).view;
   const redraw = () => { app?.update(read()); };
+  const redrawCalmly = whenCalm(redraw);
   book = await openBook({ env, sample, onChange: redraw, onSync: (status) => app?.synced(status) });
   if (!book.ledger) { refuse(book.opened.status); return; }
   applyTheme(book.prefs.get('theme'));
   const extra = __V3_BENCHMARK__ ? HISTORY_FILES : { prices: HISTORY_FILES.prices };
   const fetchData = stubs ? async (path) => new Response(JSON.stringify(stubs[path] || {}), { status: 200 }) : (path, options) => fetch(path, { ...options, credentials: 'omit' });
-  feeds = createFeeds({ fetch: fetchData, onChange: redraw, extra, saved: DEMO ? null : book.prefs });
-  const all = feeds.load();
+  feeds = createFeeds({ fetch: fetchData, onChange: redrawCalmly, extra, saved: DEMO ? null : book.prefs });
+  quotes = createLiveQuotes({ feeds, fetch: (url, options) => fetch(url, options), allowed: !DEMO && quotesAllowed(), onChange: redrawCalmly, saved: DEMO ? null : book.prefs });
+  const all = Promise.all([feeds.load(), feeds.loadOne('market').then(() => (DEMO ? null : quotes.start()))]);
   await Promise.race([all, feeds.loadOne('market').then(() => wait(OTHERS_WAIT_MS)), wait(MARKET_WAIT_MS)]);
-  const reload = async () => {
-    const rest = feeds.load(); const market = await feeds.loadOne('market');
-    return market === 'same' ? Promise.race([rest, wait(OTHERS_WAIT_MS).then(() => market)]) : market;
-  };
+  const reload = createReload({ feeds, quotes, held: () => read().holdings.filter((item) => item.shares > 0).map((item) => item.symbol) });
   const { ledger, drafts, prefs, sync, publicList } = book;
-  app = mountShell({ host: document.body, view: read(), ledger, drafts, prefs, nameOf: companyName, hidden: ledger.snapshot.showAmounts === false, demo: DEMO, live: true, feeds: () => ({ ...feeds.got, today: new Date() }), sync, publicList,
+  app = mountShell({ host: document.body, view: read(), ledger, drafts, prefs, nameOf: companyName, hidden: ledger.snapshot.showAmounts === false, demo: DEMO, live: true, feeds: () => ({ ...got(), today: new Date(), waiting: quotes.waiting() }), sync, publicList,
     visit: (where, route) => location.assign(where === 'demo' ? `${location.pathname}?demo` : `${location.pathname}#${route}`), status: { open() {}, close() {} }, reload });
   document.documentElement.dataset.v3 = 'ready';
   if (DEMO) return;

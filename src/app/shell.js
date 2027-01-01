@@ -9,6 +9,8 @@ import { TOP, trackReading } from '../ui/reading.js';
 import { trackViewport, typing } from '../ui/viewport.js';
 import { applyTheme, themeOf } from '../ui/theme.js';
 import { connectTrend } from '../ui/trend.js';
+import { connectPull } from '../ui/pull.js';
+import { reloadText } from '../pages/data.js';
 import { PAGES } from '../pages/index.js';
 import { connectForm, failureText, kindOf, paramsFor, problemText, revisionName } from '../pages/forms.js';
 import { connectCosts } from '../pages/costs.js';
@@ -34,6 +36,8 @@ const APP_NAME = '波普账本';
 const EXTRA = { home: [['go:settings', 'cloud', '账本设置']], holding: [['sheet:security:holding', 'find', '切换证券']], holdings: [['go:fundamentals', 'find', '公司资料库'], ['sheet:holdingInfo', 'info', '持仓口径']], dividends: [['sheet:dividendFilter', 'filter', '按仓位筛选']], payouts: [['form:open:payout', 'plus', '补录派息'], ['sheet:dividendInfo', 'info', '股息口径']], income: [['go:annual', 'book', '年度回顾'], ['go:records', 'receipt', '资金流水']], records: [['sheet:recordFilter', 'filter', '筛选流水'], ['go:add', 'plus', '记一笔']], fundamentals: [['sheet:picker', 'find', '查找公司']], valuation: [['sheet:picker', 'find', '切换公司']], allocation: [['go:track', 'hist', '资产轨迹']], track: [['sheet:change', 'info', '区间变化']], reports: [['go:fundamentals', 'find', '公司资料库']] };
 /* 总览与资产轨迹看的是同一段时间，区间两页共用。默认今年 */
 const DEFAULT_RANGE = 3;
+/* 能下拉更新的两页，和旧版一样 */
+const PULL = ['home', 'holdings'];
 
 export function mountShell({ host, view, ledger = null, drafts = null, prefs = null, nameOf, hidden = false, source = '', status, reload = async () => 'same', feeds = () => ({}), demo = false, live = false, visit = () => {}, sync = null, publicList = null, explainer = null }) {
   const app = document.createElement('div');
@@ -169,6 +173,14 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
     if (focused) ((named && app.querySelector(`[aria-label="${CSS.escape(named)}"]`)) || app.querySelector(`[data-a="${CSS.escape(focused)}"]`))?.focus({ preventScroll: true });
   }
 
+  /* 行情到了重画时，展开着的那几处仍然展开，不然看到一半会自己合上 */
+  function keepOpen(work) {
+    const folds = () => [...main.querySelectorAll('details')]; const nameOfFold = (node) => node.querySelector('summary span')?.textContent || '';
+    const open = folds().map((node, index) => (node.open ? `${index}|${nameOfFold(node)}` : '')).filter(Boolean);
+    work();
+    if (open.length) folds().forEach((node, index) => { if (open.includes(`${index}|${nameOfFold(node)}`)) node.open = true; });
+  }
+
   const sheet = createSheet({ host: app, requestClose: () => router.closeSheet() });
   const reading = trackReading({ head, main, isTyping: () => typing(document.activeElement) });
   const router = createRouter({
@@ -179,7 +191,8 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
       const moved = !previous || previous.route !== entry.route || previous.key !== entry.key;
       if (moved) {
         if (previous?.route === 'share') recall(previous).ui.names = false;
-        hideSheet(); status.close();
+        hideSheet(); status.close(); pull.leave();
+        document.documentElement.toggleAttribute('data-pulls', PULL.includes(entry.route));
         drawHead(entry); drawPage(entry); drawFoot(entry);
         reading.restore(recall(entry).reading);
         main.classList.add('enter');
@@ -189,6 +202,16 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
       drawSheet(entry);
     }
   });
+
+  /* 点按和下拉共用。一次没完不开第二次 */
+  async function fetchNow() {
+    if (reloading) return;
+    reloading = true;
+    const answer = await Promise.resolve().then(reload).catch(() => 'failed');
+    reloading = false;
+    notice(reloadText(answer, { nameOf, today: state.view.today }));
+  }
+  const pull = connectPull({ host: app, main, run: fetchNow, ready: () => PULL.includes(router.current?.route) && !sheet.isOpen && !reloading && !typing(document.activeElement) });
 
   const ACTIONS = {
     go: (route) => router.navigate(route),
@@ -257,12 +280,7 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
     theme: (value) => { state.theme = applyTheme(value); void prefs?.set('theme', state.theme); refresh({ changed: true }); router.closeSheet(); },
     range: (index) => { state.range = Number(index); refresh({ changed: true }); },
     /* 手动再取一次。结果只提示一句 */
-    async reload() {
-      if (reloading) return;
-      reloading = true;
-      notice('正在获取…');
-      try { notice({ updated: '已更新', same: '已经是最近一次的数据', failed: '没有取到，联网后会自动再试' }[await reload()]); } finally { reloading = false; }
-    },
+    async reload() { if (!reloading) { notice('正在获取…'); await fetchNow(); } },
     status: () => router.openSheet('status'),
     /* 记账：打开一张表单，或交给正在填的那张 */
     form: (target) => {
@@ -311,7 +329,7 @@ export function mountShell({ host, view, ledger = null, drafts = null, prefs = n
     /* 行情晚到时换上新数据，不动当前位置和已打开的弹层 */
     update(nextView) {
       state.view = nextView; settleWatch();
-      if (!ledger || ledger.id === book) { refresh(); return; }
+      if (!ledger || ledger.id === book) { keepOpen(refresh); return; }
       // 换成了另一份账：原来停在哪、筛选了什么、正在填什么都不带过来，从总览开始看
       book = ledger.id; form?.stop(); form = null; memory.clear(); cleared.clear(); state.year = null;
       if (router.current.route === 'home' && !router.current.sheet) refresh({ changed: true });

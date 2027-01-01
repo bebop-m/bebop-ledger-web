@@ -57,6 +57,8 @@ function makeHub() {
 }
 
 let browser;
+/* 放行行情地址以后（K2b）会去取公开报价：这里一律掐断，不算往外发；带了授权码或内容的照样算 */
+const plainQuote = (request) => request.url().startsWith('https://qt.gtimg.cn/q=') && request.method() === 'GET' && !request.headers().authorization && !request.postData();
 const clock = (start) => { const shift = start - Date.now(); const Real = Date; window.Date = class extends Real { constructor(...rest) { super(...(rest.length ? rest : [Real.now() + shift])); } static now() { return Real.now() + shift; } }; };
 async function device(site, hub, { store = {}, before = null, width = 390, dark = false, context: shared = null } = {}) {
   const context = shared || await browser.createBrowserContext(); const page = await context.newPage(); page.setDefaultTimeout(9000); page.errors = []; page.outside = [];
@@ -64,7 +66,7 @@ async function device(site, hub, { store = {}, before = null, width = 390, dark 
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]);
   await page.evaluateOnNewDocument(clock, new Date(`${sample.today}T10:00:00`).getTime()); if (before) await page.evaluateOnNewDocument(before);
   await page.setRequestInterception(true);
-  page.on('request', (request) => { const url = request.url(); if (url.startsWith(new URL(site.url).origin) || /^(data|blob):/.test(url)) return void request.continue(); page.outside.push(`${request.method()} ${new URL(url).hostname}${new URL(url).pathname}`); return void (url.startsWith('https://api.github.com/') ? hub.answer(request) : request.abort()); });
+  page.on('request', (request) => { const url = request.url(); if (url.startsWith(new URL(site.url).origin) || /^(data|blob):/.test(url)) return void request.continue(); if (plainQuote(request)) return void request.abort(); page.outside.push(`${request.method()} ${new URL(url).hostname}${new URL(url).pathname}`); return void (url.startsWith('https://api.github.com/') ? hub.answer(request) : request.abort()); });
   await page.goto(`${site.url}blank`); await page.evaluate((all) => Object.entries(all).forEach(([key, value]) => localStorage.setItem(key, value)), store);
   return { context, page, site };
 }

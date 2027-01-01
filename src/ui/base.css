@@ -419,6 +419,17 @@ button.ownNote { margin-block: 0; padding-block: 6px; }
   .switch::after { transition: transform .2s var(--ease); }
   .version { transition: border-color .18s var(--ease), background-color .18s var(--ease); }
 }
+/* 下拉更新（K2b-03）。圈在内容上方让出来的空里，越拉越满，更新时转 */
+:root[data-pulls] { overscroll-behavior-y: none; }
+.pull { position: absolute; top: 0; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -22px; opacity: var(--part, 0); transform: translateY(calc((var(--pulled, 0px) - 44px) / 2)); pointer-events: none; }
+.pull circle { fill: none; stroke: var(--sub); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: calc(var(--part, 0) * 78) 100; transform: rotate(-90deg); transform-origin: center; }
+[data-pull=armed] .pull circle, [data-pull=busy] .pull circle { stroke: var(--blue); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-pull=""] > .view, [data-pull=busy] > .view { transition: transform .22s var(--ease); }
+  [data-pull=""] > .pull, [data-pull=busy] > .pull { transition: transform .22s var(--ease), opacity .22s; }
+  [data-pull=busy] .pull svg { animation: turn .8s linear infinite; }
+}
+@keyframes turn { to { transform: rotate(360deg); } }
 @keyframes rise { from { transform: translateY(35px); opacity: .3; } }
 @keyframes appear { from { opacity: 0; } }
 

@@ -24,13 +24,14 @@ export function createPriceBook({ file = null, yearly = [], points = [], live = 
     const point = points.findLast((item) => !item.live && item.date <= date && item.rates?.[currency]);
     return (point && daysBetween(point.date, date) <= MAX_GAP_DAYS ? point.rates[currency] : null) ?? lookup(file?.rates?.[currency], date)?.value ?? null;
   };
-  /* 写明了成交日的价格，at 是它自己的报价时刻：价格文件里留下的收盘，和手上的行情。
+  /* 写明了成交日的价格，at 是它自己的报价时刻：价格文件里留下的收盘，这台设备自己取到时留下的收盘（K2b），和手上的行情。
      traded 那一列没有时刻，写了就是核实过的收盘，按那天结束时看到的算 */
   const datedOf = (symbol) => {
     const now = live.get(symbol); const column = rows(file?.prices?.[symbol]);
     return [
       ...rows(file?.traded?.[symbol]).map((on, index) => ({ price: column[index], on, at: Date.parse(`${dates[index]}T16:00:00Z`) })),
       ...Object.entries(file?.closes?.[symbol] || {}).map(([on, item]) => ({ price: item?.[0], on, at: Date.parse(item?.[1]) })),
+      ...Object.entries(now?.closes || {}).map(([on, item]) => ({ price: item?.[0], on, at: Date.parse(item?.[1]) })),
       ...(now?.quotedAt ? [{ price: now.price, on: now.tradedOn, at: now.quotedAt }] : [])
     ].filter((item) => positive(item.price) && DATE.test(item.on || ''));
   };

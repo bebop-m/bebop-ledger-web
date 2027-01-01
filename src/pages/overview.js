@@ -79,7 +79,7 @@ export function allocation(context) {
   const share = (value) => f.percent(gross > 0 && parts.every((part) => part >= 0) ? value / gross : null, { digits: 1 });
   const rounds = view.ipoRounds.filter((item) => item.isOpen).length;
   // 哪几只缺价、用了旧价，都在数据详情里
-  const stamp = !market.loaded ? '这次没有取到报价。' : market.date ? `更新于 ${datedLabel(market.date, view.today)} ${market.time}。` : '';
+  const stamp = !market.loaded ? '这次没有取到报价。' : view.sources.heldOn ? `更新于 ${datedLabel(view.sources.heldOn, view.today)} ${view.sources.heldTime}。` : '';
   const rate = (label, { value, source }) => kv(`${label}${source === 'ledger' ? ' · 账本上次保存' : ''}`, f.rate(value));
   return html`${hero(netCaption(view, '净资产 · CNY'), f.hero(totals.netCny), gross === null ? knownPart(totals.knownNetCny, f) : html`<span>总资产 ${f.cash(gross)}</span><span>减去负债 ${f.cash(totals.liabilityCny + (totals.optionCny || 0))}</span>`)}
     ${ownNote(context)}${gross > 0 && parts.every((part) => part >= 0) ? inset(html`${strip(parts, f)}${legend([['股票', share(parts[0])], ['现金', totals.cashCny === null ? '未填写' : share(parts[1])], ['在途', share(parts[2])]])}`, 'assetStrip') : ''}

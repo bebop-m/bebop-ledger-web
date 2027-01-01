@@ -48,13 +48,15 @@ function makeHub(book = newBook) {
   };
   return hub;
 }
+/* 放行行情地址以后（K2b）会去取公开报价：这里一律掐断，不算往外发；带了授权码或内容的照样算 */
+const plainQuote = (request) => request.url().startsWith('https://qt.gtimg.cn/q=') && request.method() === 'GET' && !request.headers().authorization && !request.postData();
 const clock = (start) => { const shift = start - Date.now(); const Real = Date; window.Date = class extends Real { constructor(...rest) { super(...(rest.length ? rest : [Real.now() + shift])); } static now() { return Real.now() + shift; } }; };
 async function device(hub, { raw = oldBook, width = 390, height = 844, dark = false } = {}) {
   const context = await browser.createBrowserContext(); const page = await context.newPage(); page.setDefaultTimeout(9000); page.errors = []; page.outside = []; page.cut = false;
   page.on('pageerror', (error) => page.errors.push(error.message)); await page.setViewport({ width, height, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }]); await page.evaluateOnNewDocument(clock, Date.parse(`${TODAY}T10:00:00+08:00`));
   await page.setRequestInterception(true);
-  page.on('request', (request) => { const url = request.url(); if (url.startsWith(origin) || /^(data|blob):/.test(url)) return void request.continue(); if (!url.startsWith('https://api.github.com/')) { page.outside.push(url); return void request.abort(); } return void (page.cut ? request.abort() : hub.answer(request)); });
+  page.on('request', (request) => { const url = request.url(); if (url.startsWith(origin) || /^(data|blob):/.test(url)) return void request.continue(); if (plainQuote(request)) return void request.abort(); if (!url.startsWith('https://api.github.com/')) { page.outside.push(url); return void request.abort(); } return void (page.cut ? request.abort() : hub.answer(request)); });
   await page.goto(`${origin}${BASE}blank`); await page.evaluate((all) => Object.entries(all).forEach(([key, value]) => localStorage.setItem(key, value)), { [STORAGE_KEY]: JSON.stringify(raw), [GITHUB_TOKEN_STORAGE_KEY]: GOOD });
   return { context, page, hub };
 }

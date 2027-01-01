@@ -59,6 +59,8 @@ const hub = {
 
 /* ── 浏览器 ── */
 let browser; const outside = [];
+/* 放行行情地址以后（K2b）会去取公开报价：这里一律掐断，不算往外发；带了授权码或内容的照样算 */
+const plainQuote = (request) => request.url().startsWith('https://qt.gtimg.cn/q=') && request.method() === 'GET' && !request.headers().authorization && !request.postData();
 /* 时钟固定从样本那天上午走起。清掉的只有这个临时环境 */
 const clock = (start) => { const shift = start - Date.now(); const Real = Date; window.Date = class extends Real { constructor(...rest) { super(...(rest.length ? rest : [Real.now() + shift])); } static now() { return Real.now() + shift; } }; };
 async function device({ raw = '', token = false } = {}) {
@@ -67,7 +69,7 @@ async function device({ raw = '', token = false } = {}) {
   await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: live === 'v3' ? 'reduce' : 'no-preference' }]); // 旧版的确认框要等动画结束才往下走，减弱动态效果时会卡住
   await page.evaluateOnNewDocument(clock, new Date(`${DAY}T10:00:00`).getTime());
   await page.setRequestInterception(true);
-  page.on('request', (request) => { const { hostname } = new URL(request.url().startsWith('http') ? request.url() : origin); if (hostname === '127.0.0.1') return void request.continue(); outside.push([live, hostname, `${request.method()} ${new URL(request.url()).pathname}`]); return void (hostname === 'api.github.com' ? hub.answer(request) : request.abort()); });
+  page.on('request', (request) => { const { hostname } = new URL(request.url().startsWith('http') ? request.url() : origin); if (hostname === '127.0.0.1') return void request.continue(); if (plainQuote(request)) return void request.abort(); outside.push([live, hostname, `${request.method()} ${new URL(request.url()).pathname}`]); return void (hostname === 'api.github.com' ? hub.answer(request) : request.abort()); });
   await page.goto(`${origin}/blank`); await page.evaluate((key, text, name, on) => { if (text) localStorage.setItem(key, text); if (on) localStorage.setItem(name, 'drill-only'); }, STORAGE_KEY, raw, GITHUB_TOKEN_STORAGE_KEY, token);
   return { context, page };
 }

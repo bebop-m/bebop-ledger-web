@@ -35,3 +35,28 @@ function closedIn(year) {
    不知道是哪个市场的，按最晚的算。scripts 里存价格文件的用同一组时刻 */
 export const closedBy = (currency, date) => Date.parse(`${date}T${{ CNY: '07:30', HKD: '08:30' }[currency] || '21:30'}:00Z`);
 export const isTradingDay = (date) => weekday(date) % 6 !== 0 && !closedIn(Number(date.slice(0, 4))).has(date);
+
+/* 各市场当地几点开市（K2b）。只用来决定什么时候去取新报价、报价该不该是刚才的，不拿来猜哪天休市：
+   A 股和港股的假日没有表，那几天照样去取，取回来的成交日没变，页面就照原来的写。时间用当地时间的分钟数 */
+const PLACE = { CNY: 'Asia/Shanghai', HKD: 'Asia/Hong_Kong', USD: 'America/New_York' };
+const HOURS = { CNY: [[570, 690], [780, 900]], HKD: [[570, 720], [780, 970]], USD: [[570, 960]] };
+const clocks = new Map();
+export const currencyOfSymbol = (symbol) => (/\.HK$/.test(symbol) ? 'HKD' : /\.(SH|SZ)$/.test(symbol) ? 'CNY' : 'USD');
+export const openMinutes = (currency) => HOURS[currency][0][0];
+/* 那一刻当地是哪天、几点。夏令时由浏览器的时区表管 */
+export function localTime(currency, stamp) {
+  if (!clocks.has(currency)) clocks.set(currency, new Intl.DateTimeFormat('en-CA', { timeZone: PLACE[currency], hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  const part = Object.fromEntries(clocks.get(currency).formatToParts(stamp).map(({ type, value }) => [type, value]));
+  return { day: `${part.year}-${part.month}-${part.day}`, minute: Number(part.hour) * 60 + Number(part.minute) };
+}
+/* 按钟点是不是在交易。extra 是收盘后再多看几分钟，好拿到最后一笔 */
+export function inSession(currency, stamp, extra = 0) {
+  const { day, minute } = localTime(currency, stamp);
+  return (currency === 'USD' ? isTradingDay(day) : weekday(day) % 6 !== 0) && HOURS[currency].some(([from, to]) => minute >= from && minute < to + extra);
+}
+/* 到现在为止，最近一次收盘价算准的时刻 */
+export function lastClose(currency, stamp) {
+  let { day } = localTime(currency, stamp);
+  while (weekday(day) % 6 === 0 || closedBy(currency, day) > stamp) day = addDays(day, -1);
+  return closedBy(currency, day);
+}

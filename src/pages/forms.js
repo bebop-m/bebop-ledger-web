@@ -276,7 +276,7 @@ function fxNote(kind, values, touched, { view, f, ledger, params }) {
   if (value === null) return values.date === view.today ? '暂时没有取到汇率，填一下成交时的汇率。' : `这一天没有留下汇率，填一下当天的。${old}`;
   if (from === 'ledger') return '用的是上次的汇率，可修改。';
   if (from === 'day') return on === values.date ? `已填入当天的汇率，可修改。${old}` : `那天没有汇率，用的是 ${datedLabel(on, view.today)}的，可修改。${old}`;
-  return `行情汇率更新于 ${datedLabel(view.sources.ratesOn || view.market.date, view.today)}${view.market.time && (view.sources.ratesOn || view.market.date) === view.market.date ? ` ${view.market.time}` : ''}，可修改。`;
+  return `行情汇率更新于 ${datedLabel(view.sources.ratesOn || view.market.date, view.today)}${view.sources.ratesTime ? ` ${view.sources.ratesTime}` : ''}，可修改。`;
 }
 
 const NAMES = { CNY: '人民币', HKD: '港元', USD: '美元' };

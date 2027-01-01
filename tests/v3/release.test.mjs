@@ -28,10 +28,12 @@ test('正式入口对旧版存储只碰授权码，不写旧账本', async () =>
   assert.ok(!/\bSTORAGE_KEY\b/.test(source.replaceAll('GITHUB_TOKEN_STORAGE_KEY', '')));
 });
 
-test('正式页面只连自己和 GitHub 的接口', async () => {
+test('正式页面只连自己和 GitHub 的接口，另外至多一个写明的行情地址', async () => {
   const [, policy] = (await text('release/index.html')).match(/Content-Security-Policy" content="([^"]+)"/);
   assert.match(policy, /default-src 'self'/); assert.match(policy, /script-src 'self'(;|$)/);
-  assert.deepEqual(policy.match(/connect-src ([^;]+)/)[1].split(' '), ["'self'", 'https://api.github.com']);
+  const [own, github, ...more] = policy.match(/connect-src ([^;]+)/)[1].split(' ');
+  // 行情地址要不要放行由发布方决定（K2b），放行也只能是这一个完整的地址，不能带通配
+  assert.deepEqual([own, github], ["'self'", 'https://api.github.com']); assert.ok(!more.length || (more.length === 1 && more[0] === 'https://qt.gtimg.cn'), more.join());
 });
 
 test('标普数据默认不进产物，要另外写明才带', async () => {

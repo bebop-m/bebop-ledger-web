@@ -399,7 +399,7 @@ function buildView({ feed, reports, fundamentals, prices: priceFile, benchmark, 
   ];
   const currencyOf = (symbol) => resolveQuoteCurrency(inferQuote(symbol), symbol);
   // 当天买了又卖光的也要有现价。行情里没有、沿用账本旧价的，不知道是哪天的
-  const nowAt = new Map(Object.entries(state.quotes).filter(([, quote]) => positive(quote.price)).map(([symbol, quote]) => { const fresh = feed.quotes.get(symbol); return [symbol, { price: positive(quote.price), rate: feed.rates[currencyOf(symbol)].value, date: fresh?.price ? quotedOn(fresh.raw, feed.updatedAt) : null, ...(fresh?.price ? { tradedOn: tradedDay(fresh.raw), seenOn: seenDay(fresh.raw, feed.updatedAt), quotedAt: quotedAt(fresh.raw, feed.updatedAt) } : {}) }]; }));
+  const nowAt = new Map(Object.entries(state.quotes).filter(([, quote]) => positive(quote.price)).map(([symbol, quote]) => { const fresh = feed.quotes.get(symbol); return [symbol, { price: positive(quote.price), rate: feed.rates[currencyOf(symbol)].value, date: fresh?.price ? quotedOn(fresh.raw, feed.updatedAt) : null, ...(fresh?.price ? { tradedOn: tradedDay(fresh.raw), seenOn: seenDay(fresh.raw, feed.updatedAt), quotedAt: quotedAt(fresh.raw, feed.updatedAt), ...(fresh.raw.closes ? { closes: fresh.raw.closes } : {}) } : {}) }]; }));
   const pricesOf = (points) => createPriceBook({ file: priceFile, yearly: state.yearlyHoldings, points, today: calendar.today, currencyOf, live: nowAt });
   const { starts, ...history } = buildHistory({
     originals: Array.isArray(original.dailySnapshots) ? original.dailySnapshots : [], today: calendar.today,

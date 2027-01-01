@@ -198,7 +198,7 @@ const timeOf = (value) => Date.parse(value || '') || 0;
 function newer([on, at], [otherOn, otherAt]) {
   return on && otherOn && on !== otherOn ? on > otherOn : timeOf(at) > timeOf(otherAt);
 }
-const quotedAt = (feed, symbol) => { const own = feed?.quotes.get(symbol); return own?.price ? [DAY.test(own.raw.tradedOn || '') ? own.raw.tradedOn : '', own.raw.priceUpdatedAt || feed.updatedAt || ''] : ['', '']; };
+const quotedAt = (feed, symbol) => { const own = feed?.quotes.get(symbol); return own?.price ? [DAY.test(own.raw.tradedOn || '') ? own.raw.tradedOn : '', own.raw.priceUpdatedAt || own.raw.fileAt || feed.updatedAt || ''] : ['', '']; };
 const ratedAt = (feed, currency) => (feed?.rates[currency]?.source === 'market' ? ['', feed.ratesUpdatedAt || ''] : ['', '']);
 /* 账本里留下的最近一次报价和汇率 */
 function keptPrices(books) {
